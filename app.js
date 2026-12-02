@@ -7,7 +7,7 @@
 const state = {
   orders: [],
   catalog: [],
-  activeTab: 'pedidos', // 'pedidos' | 'produccion' | 'entregas' | 'deliverys'
+  activeTab: 'produccion', // 'pedidos' | 'produccion' | 'entregas' | 'deliverys' (Producción TV es la vista inicial)
   activeDough: 'brioche',  // 'brioche' | 'papa' | 'dulce'
   selectedOrders: new Set(),
   apiUrl: localStorage.getItem('sugar_api_url') || '',
@@ -35,7 +35,14 @@ const state = {
   modalCategoryFilter: 'ALL',
   currentProductosConsolidados: {},
   currentTotalPanes: 0,
-  currentTotalPaquetes: 0
+  currentTotalPaquetes: 0,
+  carruselPaused: false,
+  // Historial de Producción y Auditoría:
+  currentProductionSnapshot: null,
+  productionHistory: [],
+  searchTermHistorial: '',
+  filterDoughHistorial: 'ALL',
+  filterAuditHistorial: 'ALL'
 };
 
 // --- BASE DE FÓRMULAS PANADERAS (PORCENTAJES Y RECETAS BASE) ---
@@ -610,6 +617,8 @@ function isDeliveryOrder(order) {
 // ==========================================
 // CONTROL DE TEMA (MODO CLARO CÁLIDO vs. OSCURO)
 // ==========================================
+let themeTransitionTimer = null;
+
 function initTheme() {
   let theme = 'light';
   try {
@@ -622,13 +631,29 @@ function initTheme() {
 
 function applyTheme(theme) {
   const isDark = (theme === 'dark');
-  if (isDark) {
-    document.documentElement.classList.add('dark');
-    document.documentElement.setAttribute('data-theme', 'dark');
-  } else {
-    document.documentElement.classList.remove('dark');
-    document.documentElement.setAttribute('data-theme', 'light');
+  const root = document.documentElement;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (!reduceMotion) {
+    root.classList.add('theme-transition');
+    clearTimeout(themeTransitionTimer);
+    themeTransitionTimer = setTimeout(() => root.classList.remove('theme-transition'), 320);
   }
+
+  if (isDark) {
+    root.classList.add('dark');
+    root.setAttribute('data-theme', 'dark');
+  } else {
+    root.classList.remove('dark');
+    root.setAttribute('data-theme', 'light');
+  }
+
+  // Sincronizar el color de la barra del navegador / PWA
+  const metaThemeColor = document.getElementById('meta-theme-color');
+  if (metaThemeColor) {
+    metaThemeColor.setAttribute('content', isDark ? '#0b0f19' : '#FAF7F2');
+  }
+
   try {
     localStorage.setItem('sugar_theme', theme);
   } catch (e) {}
@@ -650,11 +675,13 @@ function updateThemeButtonUI(theme) {
     if (icon) icon.textContent = '☀️';
     if (text) text.textContent = 'Modo Claro';
     btn.setAttribute('title', 'Cambiar a Modo Claro Cálido de Panadería');
+    btn.setAttribute('aria-label', 'Cambiar a Modo Claro Cálido de Panadería');
     btn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-700 bg-slate-800/90 text-amber-300 hover:text-white hover:bg-slate-700 font-bold text-xs transition-all cursor-pointer shadow-sm active:scale-95";
   } else {
     if (icon) icon.textContent = '🌙';
     if (text) text.textContent = 'Modo Oscuro';
     btn.setAttribute('title', 'Cambiar a Modo Oscuro para TV');
+    btn.setAttribute('aria-label', 'Cambiar a Modo Oscuro para TV');
     btn.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E3D8C6] bg-[#F2ECE1] text-[#2B1E16] hover:bg-[#EAE2D4] font-bold text-xs transition-all cursor-pointer shadow-sm active:scale-95";
   }
 }
@@ -662,13 +689,22 @@ function updateThemeButtonUI(theme) {
 // --- INICIALIZACIÓN ---
 document.addEventListener('DOMContentLoaded', async () => {
   initTheme();
+  setupToastDismissal();
   initDeliveryState();
   setupEventListeners();
   startClock();
   await loadCatalog();
   await loadOrders();
+  await loadProductionHistory();
   renderApp();
   setupAutoRefresh();
+});
+
+// Mantener el tema sincronizado entre pestañas del navegador.
+window.addEventListener('storage', (event) => {
+  if (event.key === 'sugar_theme') {
+    applyTheme(event.newValue === 'dark' ? 'dark' : 'light');
+  }
 });
 
 function initDeliveryState() {
@@ -1008,6 +1044,8 @@ async function triggerManualRefresh() {
 
   try {
     await loadOrders();
+    await syncPendingProductionHistory(true);
+    await loadProductionHistory();
     renderApp();
     const source = state.apiUrl ? 'Google Sheets' : 'Memoria Local';
     showToastNotification(`🔄 Datos actualizados correctamente desde ${source}.`);
@@ -1035,6 +1073,62 @@ function setupEventListeners() {
   if (navDeliverys) {
     navDeliverys.addEventListener('click', () => switchTab('deliverys'));
   }
+  const navHistorial = document.getElementById('nav-historial');
+  if (navHistorial) {
+    navHistorial.addEventListener('click', () => switchTab('historial'));
+  }
+
+  // Buscador, filtros y acciones de Historial de Producción
+  const searchHistorial = document.getElementById('input-search-historial');
+  if (searchHistorial) {
+    searchHistorial.addEventListener('input', (e) => {
+      state.searchTermHistorial = e.target.value.toLowerCase();
+      renderHistorial();
+    });
+  }
+  const filterDoughHist = document.getElementById('filter-dough-historial');
+  if (filterDoughHist) {
+    filterDoughHist.addEventListener('change', (e) => {
+      state.filterDoughHistorial = e.target.value;
+      renderHistorial();
+    });
+  }
+  const filterAuditHist = document.getElementById('filter-audit-historial');
+  if (filterAuditHist) {
+    filterAuditHist.addEventListener('change', (e) => {
+      state.filterAuditHistorial = e.target.value;
+      renderHistorial();
+    });
+  }
+  const btnSyncPendingHist = document.getElementById('btn-sync-pending-historial');
+  if (btnSyncPendingHist) {
+    btnSyncPendingHist.addEventListener('click', async () => {
+      await syncPendingProductionHistory(false);
+      await loadProductionHistory();
+      renderHistorial();
+      updateNavCounters();
+    });
+  }
+  const btnHistToggleAll = document.getElementById('btn-historial-toggle-all');
+  if (btnHistToggleAll) {
+    btnHistToggleAll.addEventListener('click', () => {
+      const container = document.getElementById('historial-list');
+      if (!container) return;
+      const expand = btnHistToggleAll.getAttribute('aria-expanded') !== 'true';
+      container.querySelectorAll(':scope > details.historial-card').forEach(d => {
+        d.open = expand;
+      });
+      syncHistorialToggleAllButton();
+    });
+  }
+
+  // Modal de Confirmación de Cierre de Tanda (Producción Terminada)
+  const btnCancelFinish = document.getElementById('btn-cancel-finish');
+  if (btnCancelFinish) btnCancelFinish.addEventListener('click', closeFinishProductionModal);
+  const btnCloseFinishX = document.getElementById('btn-close-finish-x');
+  if (btnCloseFinishX) btnCloseFinishX.addEventListener('click', closeFinishProductionModal);
+  const btnConfirmFinish = document.getElementById('btn-confirm-finish');
+  if (btnConfirmFinish) btnConfirmFinish.addEventListener('click', confirmFinishProduction);
 
   // Buscador y filtros de Deliverys
   const searchDeliverys = document.getElementById('input-search-deliverys');
@@ -1067,6 +1161,7 @@ function setupEventListeners() {
     btnToggleSettlement.addEventListener('click', () => {
       state.showSettlementPanel = !state.showSettlementPanel;
       const panel = document.getElementById('container-settlement-table');
+      btnToggleSettlement.setAttribute('aria-expanded', state.showSettlementPanel ? 'true' : 'false');
       if (panel) {
         if (state.showSettlementPanel) {
           panel.classList.remove('hidden');
@@ -1085,14 +1180,10 @@ function setupEventListeners() {
   const btnAddDriver = document.getElementById('btn-add-driver');
   if (btnAddDriver) btnAddDriver.addEventListener('click', openAddDriverModal);
 
-  const btnCloseDriverModal = document.getElementById('btn-close-driver-modal');
-  if (btnCloseDriverModal) btnCloseDriverModal.addEventListener('click', closeAddDriverModal);
-
+  // Close buttons inside <form method="dialog"> auto-close the dialog
+  // We keep click handlers for cancel/save buttons but not for the X close button
   const btnCancelDriverModal = document.getElementById('btn-cancel-driver-modal');
   if (btnCancelDriverModal) btnCancelDriverModal.addEventListener('click', closeAddDriverModal);
-
-  const backdropDriverModal = document.getElementById('modal-driver-backdrop');
-  if (backdropDriverModal) backdropDriverModal.addEventListener('click', closeAddDriverModal);
 
   const btnSaveDriver = document.getElementById('btn-save-driver-modal');
   if (btnSaveDriver) btnSaveDriver.addEventListener('click', saveNewDriver);
@@ -1129,13 +1220,11 @@ function setupEventListeners() {
     });
   }
 
-  // Modal de confirmación para Vaciar Producción
+  // Modal de confirmación para Vaciar Producción (native <dialog>)
   const btnCancelClear = document.getElementById('btn-cancel-clear');
   const btnConfirmClear = document.getElementById('btn-confirm-clear');
-  const modalClearBackdrop = document.getElementById('modal-clear-backdrop');
 
   if (btnCancelClear) btnCancelClear.addEventListener('click', closeClearProductionModal);
-  if (modalClearBackdrop) modalClearBackdrop.addEventListener('click', closeClearProductionModal);
   if (btnConfirmClear) btnConfirmClear.addEventListener('click', executeClearProduction);
 
   // Selector de masas en Producción
@@ -1294,52 +1383,77 @@ function setupEventListeners() {
 }
 
 // Alternar pestañas principales
+let viewTransitionInFlight = false;
+
 function switchTab(tab) {
+  const navMap = {
+    pedidos: document.getElementById('nav-pedidos'),
+    produccion: document.getElementById('nav-produccion'),
+    entregas: document.getElementById('nav-entregas'),
+    deliverys: document.getElementById('nav-deliverys'),
+    historial: document.getElementById('nav-historial'),
+  };
+  const viewMap = {
+    pedidos: document.getElementById('view-pedidos'),
+    produccion: document.getElementById('view-produccion'),
+    entregas: document.getElementById('view-entregas'),
+    deliverys: document.getElementById('view-deliverys'),
+    historial: document.getElementById('view-historial'),
+  };
+  if (!viewMap[tab]) return;
+
+  const activeClass = "nav-tab px-3.5 lg:px-4 py-2.5 rounded-xl font-bold text-xs lg:text-sm bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20 transition-all";
+  const inactiveClass = "nav-tab px-3.5 lg:px-4 py-2 rounded-xl font-semibold text-xs lg:text-sm text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all";
+  const activeDelivClass = "nav-tab px-3.5 lg:px-4 py-2.5 rounded-xl font-bold text-xs lg:text-sm bg-purple-600 text-white shadow-lg shadow-purple-600/30 transition-all flex items-center gap-1.5";
+  const inactiveDelivClass = "nav-tab px-3.5 lg:px-4 py-2 rounded-xl font-semibold text-xs lg:text-sm text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-1.5";
+  const activeHistClass = "nav-tab px-3.5 lg:px-4 py-2.5 rounded-xl font-bold text-xs lg:text-sm bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-500/25 transition-all flex items-center gap-1.5";
+  const inactiveHistClass = "nav-tab px-3.5 lg:px-4 py-2 rounded-xl font-semibold text-xs lg:text-sm text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-1.5";
+
+  const applyState = () => {
+    Object.entries(navMap).forEach(([key, el]) => {
+      if (!el) return;
+      const isDeliverys = key === 'deliverys';
+      const isHistorial = key === 'historial';
+      el.className = key === tab
+        ? (isDeliverys ? activeDelivClass : (isHistorial ? activeHistClass : activeClass))
+        : (isDeliverys ? inactiveDelivClass : (isHistorial ? inactiveHistClass : inactiveClass));
+      if (key === tab) {
+        el.setAttribute('aria-current', 'page');
+      } else {
+        el.removeAttribute('aria-current');
+      }
+    });
+
+    Object.entries(viewMap).forEach(([key, el]) => {
+      if (el) el.classList.toggle('hidden', key !== tab);
+    });
+
+    if (tab === 'pedidos') renderPedidos();
+    else if (tab === 'produccion') renderProduccion();
+    else if (tab === 'entregas') renderEntregas();
+    else if (tab === 'deliverys') renderDeliverys();
+    else if (tab === 'historial') renderHistorial();
+
+    // En pantallas angostas la barra de pestañas se desplaza: acercar la activa.
+    const activeNav = navMap[tab];
+    if (activeNav && typeof activeNav.scrollIntoView === 'function') {
+      activeNav.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    updateNavCounters();
+  };
+
   state.activeTab = tab;
-  const navPedidos = document.getElementById('nav-pedidos');
-  const navProduccion = document.getElementById('nav-produccion');
-  const navEntregas = document.getElementById('nav-entregas');
-  const navDeliverys = document.getElementById('nav-deliverys');
-  const viewPedidos = document.getElementById('view-pedidos');
-  const viewProduccion = document.getElementById('view-produccion');
-  const viewEntregas = document.getElementById('view-entregas');
-  const viewDeliverys = document.getElementById('view-deliverys');
 
-  const activeClass = "px-4 lg:px-5 py-2.5 rounded-xl font-bold text-xs lg:text-sm bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20 transition-all";
-  const inactiveClass = "px-4 lg:px-5 py-2 rounded-xl font-semibold text-xs lg:text-sm text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all";
-  const activeDelivClass = "px-4 lg:px-5 py-2.5 rounded-xl font-bold text-xs lg:text-sm bg-purple-600 text-white shadow-lg shadow-purple-600/30 transition-all flex items-center gap-1.5";
-  const inactiveDelivClass = "px-4 lg:px-5 py-2 rounded-xl font-semibold text-xs lg:text-sm text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-1.5";
-
-  // Reset todos
-  if (navPedidos) navPedidos.className = inactiveClass;
-  if (navProduccion) navProduccion.className = inactiveClass;
-  if (navEntregas) navEntregas.className = inactiveClass;
-  if (navDeliverys) navDeliverys.className = inactiveDelivClass;
-
-  if (viewPedidos) viewPedidos.classList.add('hidden');
-  if (viewProduccion) viewProduccion.classList.add('hidden');
-  if (viewEntregas) viewEntregas.classList.add('hidden');
-  if (viewDeliverys) viewDeliverys.classList.add('hidden');
-
-  if (tab === 'pedidos') {
-    if (navPedidos) navPedidos.className = activeClass;
-    if (viewPedidos) viewPedidos.classList.remove('hidden');
-    renderPedidos();
-  } else if (tab === 'produccion') {
-    if (navProduccion) navProduccion.className = activeClass;
-    if (viewProduccion) viewProduccion.classList.remove('hidden');
-    renderProduccion();
-  } else if (tab === 'entregas') {
-    if (navEntregas) navEntregas.className = activeClass;
-    if (viewEntregas) viewEntregas.classList.remove('hidden');
-    renderEntregas();
-  } else if (tab === 'deliverys') {
-    if (navDeliverys) navDeliverys.className = activeDelivClass;
-    if (viewDeliverys) viewDeliverys.classList.remove('hidden');
-    renderDeliverys();
+  // Transición suave entre vistas (View Transitions), con fallback inmediato.
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typeof document.startViewTransition === 'function' && !reduceMotion && !viewTransitionInFlight) {
+    viewTransitionInFlight = true;
+    const transition = document.startViewTransition(applyState);
+    transition.finished.catch(() => {}).finally(() => { viewTransitionInFlight = false; });
+  } else {
+    applyState();
   }
-
-  updateNavCounters();
 }
 
 // Seleccionar masa activa en TV
@@ -1427,6 +1541,8 @@ function renderApp() {
     renderEntregas();
   } else if (state.activeTab === 'deliverys') {
     renderDeliverys();
+  } else if (state.activeTab === 'historial') {
+    renderHistorial();
   }
 }
 
@@ -1681,16 +1797,18 @@ function renderPedidos() {
         </div>
 
         <!-- Tabla de Productos -->
+        <!-- Responsive table: scroll horizontally on small screens; headers stay visible via sticky -->
         <div class="p-3 flex-1 overflow-x-auto">
-          <table class="w-full text-left">
+          <table class="w-full text-left caption-bottom">
+            <caption class="caption-top text-xs text-slate-400 font-medium mb-2 text-left">Productos en producción</caption>
             <thead>
               <tr class="text-xs font-semibold uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-2">
-                <th class="pb-2 px-3 w-8">Sel</th>
-                <th class="pb-2 px-2">Producto</th>
-                <th class="pb-2 px-2">Topping</th>
-                <th class="pb-2 px-3 text-right">Cant.</th>
-                <th class="pb-2 px-3 text-right">Monto</th>
-                <th class="pb-2 px-3 text-right">Estado</th>
+                <th class="pb-2 px-3 w-8" scope="col">Sel</th>
+                <th class="pb-2 px-2" scope="col">Producto</th>
+                <th class="pb-2 px-2" scope="col">Topping</th>
+                <th class="pb-2 px-3 text-right" scope="col">Cant.</th>
+                <th class="pb-2 px-3 text-right" scope="col">Monto</th>
+                <th class="pb-2 px-3 text-right" scope="col">Estado</th>
               </tr>
             </thead>
             <tbody>
@@ -1925,15 +2043,7 @@ async function sendSelectedToProduction() {
   }
 
   // Notificación toast de éxito
-  const toast = document.getElementById('toast-notification');
-  const toastMsg = document.getElementById('toast-message');
-  if (toast && toastMsg) {
-    toastMsg.textContent = `${rows.length} pedido(s) enviados a Producción con éxito.`;
-    toast.classList.remove('hidden');
-    setTimeout(() => {
-      toast.classList.add('hidden');
-    }, 4500);
-  }
+  showToastNotification(`${rows.length} pedido(s) enviados a Producción con éxito.`);
 
   renderPedidos();
   // Cambiar a la vista de Producción para ver el resultado
@@ -1978,18 +2088,10 @@ function retireFromProduction(rowIndices, label = '') {
   renderAllViews();
 
   // 5. Notificación toast de confirmación inmediata
-  const toast = document.getElementById('toast-notification');
-  const toastMsg = document.getElementById('toast-message');
-  if (toast && toastMsg) {
-    const text = rowIndices.length === 1 
-      ? `Ítem retirado de Producción TV y devuelto a Pendientes.`
-      : `${rowIndices.length} ítems retirados de Producción TV y devueltos a Pendientes.`;
-    toastMsg.textContent = `↩️ ${text}`;
-    toast.classList.remove('hidden');
-    setTimeout(() => {
-      toast.classList.add('hidden');
-    }, 3500);
-  }
+  const text = rowIndices.length === 1
+    ? `Ítem retirado de Producción TV y devuelto a Pendientes.`
+    : `${rowIndices.length} ítems retirados de Producción TV y devueltos a Pendientes.`;
+  showToastNotification(`↩️ ${text}`, 'info');
 }
 
 // Escapar texto para inserción HTML segura
@@ -2059,6 +2161,16 @@ function updateNavCounters() {
       badgeDeliv.classList.add('hidden');
     }
   }
+  const badgeHistPending = document.getElementById('badge-nav-historial-pending');
+  if (badgeHistPending) {
+    const pendingCount = getLocalHistorialBackup().filter(r => !r.synced).length;
+    badgeHistPending.textContent = pendingCount;
+    if (pendingCount > 0) {
+      badgeHistPending.classList.remove('hidden');
+    } else {
+      badgeHistPending.classList.add('hidden');
+    }
+  }
 }
 
 // Re-renderizar la vista activa y contadores
@@ -2072,6 +2184,8 @@ function renderAllViews() {
     renderEntregas();
   } else if (state.activeTab === 'deliverys') {
     renderDeliverys();
+  } else if (state.activeTab === 'historial') {
+    renderHistorial();
   }
 }
 
@@ -2117,54 +2231,9 @@ function markAsRealizado(rowIndices, clientName = '') {
   showToastNotification(`🥖 Pedido de "${clientName || 'Cliente'}" marcado como REALIZADO. Retirado de Producción TV.`);
 }
 
-// ACCIÓN: Producción Terminada (Marcar solo los pedidos de la masa activa en Producción como Realizados)
+// ACCIÓN: Producción Terminada (Abre modal de confirmación con observaciones y guarda snapshot en Historial)
 function markAllProductionAsRealizado() {
-  const doughName = FORMULAS_BASE[state.activeDough]?.nombre || state.activeDough;
-  const prodOrders = state.orders.filter(o => normalizarEstado(o.estado) === 'EN_PRODUCCION' && getTipoMasa(o) === state.activeDough);
-  if (prodOrders.length === 0) {
-    showToastNotification(`ℹ️ No hay pedidos en producción de "${doughName}".`);
-    return;
-  }
-
-  const clientesUnicos = [...new Set(prodOrders.map(o => o.cliente))];
-  const confirmMsg = `¿Deseas marcar la producción de "${doughName}" como TERMINADA?\n\n` +
-    `• ${prodOrders.length} ítems en producción de ${clientesUnicos.length} cliente(s)\n` +
-    `• Solo afectará a los pedidos de la masa activa (${doughName})\n` +
-    `• Todos pasarán de inmediato al estado "REALIZADO" (Listos para Despacho).`;
-
-  if (!confirm(confirmMsg)) return;
-
-  const rowIndices = prodOrders.map(o => o.rowIndex);
-
-  state.orders.forEach(o => {
-    if (rowIndices.includes(o.rowIndex)) {
-      o.estado = 'REALIZADO';
-      state.selectedOrders.delete(o.rowIndex);
-    }
-  });
-
-  saveLocalOrders();
-
-  if (state.apiUrl) {
-    showSyncIndicator(true);
-    fetch(state.apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({
-        action: 'updateOrderStatus',
-        rowIndices: rowIndices,
-        status: 'REALIZADO'
-      })
-    })
-      .then(() => showSyncIndicator(false))
-      .catch(err => {
-        console.error('Error al sincronizar Producción Terminada en Sheets:', err);
-        showSyncIndicator(false);
-      });
-  }
-
-  renderAllViews();
-  showToastNotification(`🎉 ¡Producción Terminada (${doughName})! ${prodOrders.length} ítems de ${clientesUnicos.length} cliente(s) pasaron a LISTO DESPACHO.`);
+  openFinishProductionModal();
 }
 
 // Revertir a Producción (vuelve a figurar en la pantalla de Producción TV)
@@ -2298,12 +2367,31 @@ function openClearProductionModal() {
   if (kgEl) kgEl.textContent = `${totalKg.toFixed(2)} kg`;
 
   const modal = document.getElementById('modal-clear-confirm');
-  if (modal) modal.classList.remove('hidden');
+  if (!modal) return;
+
+  if (typeof modal.showModal === 'function') {
+    lastFocusedElement = document.activeElement;
+    if (!modal.open) modal.showModal();
+  } else {
+    // Fallback para navegadores sin <dialog> nativo
+    modal.classList.remove('hidden');
+  }
 }
 
 function closeClearProductionModal() {
   const modal = document.getElementById('modal-clear-confirm');
-  if (modal) modal.classList.add('hidden');
+  if (!modal) return;
+
+  if (typeof modal.close === 'function' && modal.open) {
+    modal.close();
+  } else {
+    modal.classList.add('hidden');
+  }
+
+  if (lastFocusedElement) {
+    lastFocusedElement.focus();
+    lastFocusedElement = null;
+  }
 }
 
 // Vaciar/Eliminar todo lo enviado a Producción tras confirmar en el modal
@@ -2695,6 +2783,67 @@ function renderProduccion() {
     }
   }
 
+  // Guardar snapshot estructurado en memoria de la tanda activa para auditoría al presionar "Producción Terminada"
+  const clientesEnTanda = [...new Set(prodOrders.map(o => (o.cliente || '').trim()).filter(Boolean))];
+  const toppingsSnapshot = Object.values(toppingsConsolidados)
+    .filter(t => t.totalNetUnidades > 0 || Object.keys(t.items).length > 0)
+    .map(t => ({
+      topping: t.topping,
+      totalUnidades: t.totalNetUnidades,
+      totalPaquetes: t.totalNetPaquetes,
+      formatos: Object.values(t.items).map(it => ({
+        producto: it.producto,
+        presentacion: it.presentacion,
+        pesoGr: it.peso,
+        tipoMolde: it.tipoMolde,
+        paquetesOriginal: it.paquetesOriginal,
+        ajustePaquetes: it.ajustePaq || 0,
+        paquetesNetos: it.netPaquetes,
+        unidadesOriginal: it.unidadesOriginal,
+        unidadesNetas: it.netUnidades
+      }))
+    }));
+
+  const mapRuedasSnapshot = (ruedasObj, seccion) => Object.keys(ruedasObj)
+    .sort((a, b) => (ruedasObj[a].peso - ruedasObj[b].peso))
+    .map(k => {
+      const r = ruedasObj[k];
+      const tamanoRueda = r.peso >= 120 ? 18 : 36;
+      const calc = calcularRuedasDesdeUnidades(r.unidadesTotales, tamanoRueda);
+      return {
+        seccion,
+        ruedaKey: k,
+        pesoGr: r.peso,
+        etiqueta: r.displayLabel || (r.tipoMolde === 'CON_MOLDE' ? 'Con Molde' : (r.tipoMolde === 'SIN_MOLDE' ? 'Sin Molde' : 'Estándar')),
+        tamanoRueda,
+        unidadesBase: r.unidadesBase || 0,
+        ajusteManual: r.manualAdj || 0,
+        unidadesTotales: r.unidadesTotales || 0,
+        ruedasCalculadas: calc.cantidad,
+        unidadesSobrantesRueda: calc.unidades
+      };
+    });
+
+  const ruedasHbSnap = mapRuedasSnapshot(ruedasHamburguesas, 'Hamburguesas');
+  const ruedasEnSnap = mapRuedasSnapshot(ruedasEnrollados, 'Enrollados');
+  const todasRuedasSnap = [...ruedasHbSnap, ...ruedasEnSnap];
+  const ajustesRuedasCount = todasRuedasSnap.filter(r => r.ajusteManual !== 0).length;
+
+  state.currentProductionSnapshot = {
+    doughKey: state.activeDough,
+    tipoMasa: formulaMeta.nombre,
+    masaTotalKg: Number((masaTotalGramos / 1000).toFixed(2)),
+    totalUnidades: totalPanesUnidades,
+    totalPaquetes: totalPaquetes,
+    totalItems: prodOrders.length,
+    totalClientes: clientesEnTanda.length,
+    clientes: clientesEnTanda,
+    ajustesPaquetesCount: activeDiscountsCount,
+    ajustesRuedasCount: ajustesRuedasCount,
+    toppings: toppingsSnapshot,
+    ruedas: todasRuedasSnap
+  };
+
   // Renderizar el contenido dentro del Modal a Pantalla Completa agrupado por Topping (Req 2)
   renderModalConsolidadoProductos(toppingsConsolidados, totalPanesUnidades, totalPaquetes);
 
@@ -2707,12 +2856,18 @@ function renderProduccion() {
 // ==========================================
 function openToppingsModal() {
   const modal = document.getElementById('modal-toppings-consolidado');
-  if (modal) modal.classList.remove('hidden');
+  lastFocusedElement = document.activeElement;
+  modal.showModal();
 }
 
 function closeToppingsModal() {
   const modal = document.getElementById('modal-toppings-consolidado');
-  if (modal) modal.classList.add('hidden');
+  modal.close();
+  
+  if (lastFocusedElement) {
+    lastFocusedElement.focus();
+    lastFocusedElement = null;
+  }
 }
 
 // ==========================================
@@ -2815,7 +2970,10 @@ function renderModalConsolidadoProductos(toppingsConsolidados, totalPanesUnidade
     });
 
     const itemsRows = topGroup.items.map(it => {
-      const cfg = SUBGRUPOS_CONFIG[it.tipoMolde] || { titulo: it.tipoMolde, badgeClass: 'text-slate-300 border-slate-700 bg-slate-800' };
+      const esTrenzada = normalizarTexto(it.producto).includes('trenzad') || normalizarTexto(it.presentacion).includes('trenzad');
+      const cfg = (esTrenzada && it.tipoMolde === 'CON_MOLDE')
+        ? { titulo: 'CM Trenzada', badgeClass: 'text-amber-300 border-amber-500/40 bg-amber-500/20' }
+        : (SUBGRUPOS_CONFIG[it.tipoMolde] || { titulo: it.tipoMolde, badgeClass: 'text-slate-300 border-slate-700 bg-slate-800' });
 
       // 1. ELIMINAR REDUNDANCIAS (Req 1):
       // Limpiar 'Con Molde' / 'Sin Molde' / 'C/Molde' / 'S/Molde' del nombre para que no se repita con el badge
@@ -3252,21 +3410,88 @@ function fallbackCopyText(text) {
   document.body.removeChild(ta);
 }
 
-function showToastNotification(message) {
+let toastTimer = null;
+let pendingToast = null;
+const TOAST_DURATION = 4200;
+
+function hideToastNotification() {
+  const toast = document.getElementById('toast-notification');
+  if (toast) toast.classList.remove('is-visible');
+}
+
+function scheduleToastDismiss() {
+  clearTimeout(toastTimer);
+  const toast = document.getElementById('toast-notification');
+  if (!toast || !toast.classList.contains('is-visible')) return;
+  toastTimer = setTimeout(hideToastNotification, TOAST_DURATION);
+}
+
+function showToastNotification(message, type) {
   const toast = document.getElementById('toast-notification');
   const toastMsg = document.getElementById('toast-message');
-  if (toast && toastMsg) {
-    toastMsg.textContent = message;
-    toast.classList.remove('hidden');
-    setTimeout(() => {
-      toast.classList.add('hidden');
-    }, 3500);
+  const icon = document.getElementById('toast-icon');
+  if (!toast || !toastMsg) return;
+
+  const text = String(message ?? '');
+  const lower = text.toLowerCase();
+  const resolvedType = type || (/⚠️|error|no se pudo|falló|fallo/.test(lower) ? 'error' : (/ℹ️/.test(text) ? 'info' : 'success'));
+  const icons = { success: '✅', error: '⚠️', warning: '⚠️', info: 'ℹ️' };
+
+  // No competir con un diálogo modal abierto: se muestra al cerrarlo.
+  if (document.querySelector('dialog[open]')) {
+    pendingToast = { message: text, type: resolvedType };
+    return;
   }
+
+  toast.dataset.type = resolvedType;
+  if (icon) {
+    icon.textContent = icons[resolvedType] || icons.success;
+    // Evitar iconos duplicados cuando el mensaje ya empieza con un emoji.
+    icon.hidden = /^\p{Extended_Pictographic}/u.test(text.trim());
+  }
+  toastMsg.textContent = text;
+
+  // Reiniciar animación si el toast ya estaba visible
+  toast.classList.remove('is-visible');
+  void toast.offsetWidth;
+  toast.classList.add('is-visible');
+
+  // ariaNotify() donde exista; role="status" queda como fallback.
+  if (typeof toast.ariaNotify === 'function') {
+    try { toast.ariaNotify(text); } catch (e) {}
+  }
+
+  scheduleToastDismiss();
+}
+
+function setupToastDismissal() {
+  const toast = document.getElementById('toast-notification');
+  const closeBtn = document.getElementById('btn-close-toast');
+  if (closeBtn) closeBtn.addEventListener('click', hideToastNotification);
+
+  if (toast && toast.dataset.bound !== 'true') {
+    toast.dataset.bound = 'true';
+    toast.addEventListener('pointerenter', () => clearTimeout(toastTimer));
+    toast.addEventListener('pointerleave', scheduleToastDismiss);
+    toast.addEventListener('focusin', () => clearTimeout(toastTimer));
+    toast.addEventListener('focusout', scheduleToastDismiss);
+  }
+
+  // Mostrar mensajes pendientes al cerrar cualquier diálogo nativo.
+  document.addEventListener('close', (event) => {
+    if (event.target instanceof HTMLDialogElement && pendingToast) {
+      const queued = pendingToast;
+      pendingToast = null;
+      showToastNotification(queued.message, queued.type);
+    }
+  }, true);
 }
 
 // ==========================================
 // MODAL DE FÓRMULA PANADERA (ESCALADO DINÁMICO)
 // ==========================================
+let lastFocusedElement = null;
+
 function openFormulaModal() {
   const modal = document.getElementById('formula-modal');
   const titleEl = document.getElementById('modal-dough-title');
@@ -3316,11 +3541,20 @@ function openFormulaModal() {
     }).join('');
   }
 
-  modal.classList.remove('hidden');
+  // Store focused element and open modal dialog
+  lastFocusedElement = document.activeElement;
+  modal.showModal();
 }
 
 function closeFormulaModal() {
-  document.getElementById('formula-modal').classList.add('hidden');
+  const modal = document.getElementById('formula-modal');
+  modal.close();
+  
+  // Restore focus to the element that was focused before opening
+  if (lastFocusedElement) {
+    lastFocusedElement.focus();
+    lastFocusedElement = null;
+  }
 }
 
 // Configurar URL de Google Apps Script
@@ -3484,7 +3718,7 @@ function renderEntregas() {
     state.expandedEntregasCards = new Set();
   }
 
-  container.innerHTML = groupKeys.map(key => {
+  container.innerHTML = groupKeys.map((key, cardIndex) => {
     const g = groups[key];
     const isAllDelivered = g.items.every(i => i.estado === 'ENTREGADO');
     const isRealizado = g.items.every(i => i.estado === 'REALIZADO' || i.estado === 'ENTREGADO');
@@ -3579,9 +3813,11 @@ function renderEntregas() {
               <button type="button" 
                 class="btn-toggle-entrega-card w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 flex items-center justify-center transition-all cursor-pointer shadow-sm active:scale-95" 
                 aria-expanded="${isExpanded ? 'true' : 'false'}" 
+                aria-controls="entrega-card-body-${cardIndex}"
+                aria-label="${isExpanded ? 'Contraer' : 'Expandir'} detalles del pedido de ${escapeHtml(g.cliente)}"
                 title="${isExpanded ? 'Contraer pedido' : 'Ver detalles del pedido'}"
                 data-card-key="${encodeURIComponent(g.key)}">
-                <svg class="w-4 h-4 transition-transform duration-200 icon-chevron ${isExpanded ? 'rotate-180 text-amber-400' : 'text-slate-400'}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg aria-hidden="true" class="w-4 h-4 transition-transform duration-200 icon-chevron ${isExpanded ? 'rotate-180 text-amber-400' : 'text-slate-400'}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path>
                 </svg>
               </button>
@@ -3607,7 +3843,7 @@ function renderEntregas() {
         </div>
 
         <!-- Detalle Colapsable: Desglose de productos y botones de acción (Req 2) -->
-        <div class="entrega-card-body px-4 sm:px-5 pb-5 pt-1 ${isExpanded ? '' : 'hidden'} border-t border-slate-800/80">
+        <div id="entrega-card-body-${cardIndex}" class="entrega-card-body px-4 sm:px-5 pb-5 pt-1 ${isExpanded ? '' : 'hidden'} border-t border-slate-800/80">
           <!-- Lista de Ítems -->
           <div class="bg-slate-950/60 rounded-2xl p-3.5 border border-slate-800/80 mb-3.5 mt-2">
             <div class="text-[11px] uppercase tracking-wider font-bold text-slate-400 pb-1.5 mb-1.5 border-b border-slate-800/80 flex justify-between items-center">
@@ -3688,6 +3924,8 @@ function renderEntregas() {
       if (toggleBtn) {
         toggleBtn.setAttribute('aria-expanded', 'true');
         toggleBtn.title = 'Contraer pedido';
+        const cliente = cardEl.querySelector('h4')?.textContent.trim() || 'pedido';
+        toggleBtn.setAttribute('aria-label', `Contraer detalles del pedido de ${cliente}`);
       }
       if (hintText) hintText.textContent = 'Ocultar detalles ▲';
     } else {
@@ -3702,6 +3940,8 @@ function renderEntregas() {
       if (toggleBtn) {
         toggleBtn.setAttribute('aria-expanded', 'false');
         toggleBtn.title = 'Ver detalles del pedido';
+        const cliente = cardEl.querySelector('h4')?.textContent.trim() || 'pedido';
+        toggleBtn.setAttribute('aria-label', `Expandir detalles del pedido de ${cliente}`);
       }
       if (hintText) hintText.textContent = 'Ver productos ▼';
     }
@@ -3867,8 +4107,40 @@ function renderCarruselListoDespacho(groups) {
     });
     wrapper.addEventListener('mouseleave', () => {
       const activeTrack = document.getElementById('carrusel-despacho-track');
-      if (activeTrack) activeTrack.style.animationPlayState = 'running';
+      if (activeTrack && !state.carruselPaused) activeTrack.style.animationPlayState = 'running';
     });
+  }
+
+  // Control accesible para pausar/reanudar el desplazamiento automático (WCAG 2.2.2)
+  const btnPausar = document.getElementById('btn-pausar-carrusel');
+  const iconPausar = document.getElementById('icon-pausar-carrusel');
+  const textPausar = document.getElementById('text-pausar-carrusel');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const canAnimate = groups.length >= 2 && !reduceMotion;
+
+  const applyPauseState = (paused) => {
+    if (canAnimate) {
+      track.style.animationPlayState = paused ? 'paused' : 'running';
+    }
+    if (btnPausar) {
+      btnPausar.setAttribute('aria-pressed', paused ? 'true' : 'false');
+      btnPausar.classList.toggle('bg-amber-500/20', paused);
+      btnPausar.classList.toggle('text-amber-200', paused);
+    }
+    if (iconPausar) iconPausar.textContent = paused ? '▶' : '⏸';
+    if (textPausar) textPausar.textContent = paused ? 'Reanudar' : 'Pausar';
+  };
+
+  if (btnPausar) {
+    btnPausar.style.display = canAnimate ? 'inline-flex' : 'none';
+    if (!btnPausar.dataset.bound) {
+      btnPausar.dataset.bound = 'true';
+      btnPausar.addEventListener('click', () => {
+        state.carruselPaused = !state.carruselPaused;
+        applyPauseState(state.carruselPaused);
+      });
+    }
+    applyPauseState(Boolean(state.carruselPaused));
   }
 
   // REQ 3: Al hacer clic en una tarjeta, realizar scroll-into-view hacia la tarjeta detallada
@@ -4714,15 +4986,18 @@ function liquidarJornadaRepartidor(driverName, marcarLiquidado = true) {
 // --- MODAL DE REPARTIDORES ---
 function openAddDriverModal() {
   const modal = document.getElementById('modal-add-driver');
-  const input = document.getElementById('input-new-driver-name');
-  if (input) input.value = '';
-  if (modal) modal.classList.remove('hidden');
-  if (input) setTimeout(() => input.focus(), 50);
+  lastFocusedElement = document.activeElement;
+  modal.showModal();
 }
 
 function closeAddDriverModal() {
   const modal = document.getElementById('modal-add-driver');
-  if (modal) modal.classList.add('hidden');
+  modal.close();
+  
+  if (lastFocusedElement) {
+    lastFocusedElement.focus();
+    lastFocusedElement = null;
+  }
 }
 
 function saveNewDriver() {
@@ -4740,5 +5015,725 @@ function saveNewDriver() {
   closeAddDriverModal();
   renderDeliverys();
   showToastNotification(`🛵 Repartidor "${name}" agregado con éxito.`);
+}
+
+// ==========================================
+// SECCIÓN 5: HISTORIAL DE PRODUCCIÓN Y AUDITORÍA
+// ==========================================
+const HISTORIAL_BACKUP_KEY = 'sugar_historial_backup';
+
+function getLocalHistorialBackup() {
+  try {
+    const raw = localStorage.getItem(HISTORIAL_BACKUP_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveLocalHistorialBackup(list) {
+  try {
+    // Mantener máximo 200 cierres en respaldo local para no saturar localStorage
+    const trimmed = Array.isArray(list) ? list.slice(0, 200) : [];
+    localStorage.setItem(HISTORIAL_BACKUP_KEY, JSON.stringify(trimmed));
+  } catch (e) {
+    console.warn('No se pudo guardar respaldo local de historial:', e);
+  }
+}
+
+function generateCaracasBatchMeta(existingIdsSet = new Set()) {
+  const now = new Date();
+  const parts = {};
+  try {
+    const fmt = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Caracas',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    });
+    fmt.formatToParts(now).forEach(p => {
+      if (p.type !== 'literal') parts[p.type] = p.value;
+    });
+  } catch (e) {
+    parts.year = String(now.getFullYear());
+    parts.month = String(now.getMonth() + 1).padStart(2, '0');
+    parts.day = String(now.getDate()).padStart(2, '0');
+    parts.hour = String(now.getHours()).padStart(2, '0');
+    parts.minute = String(now.getMinutes()).padStart(2, '0');
+    parts.second = String(now.getSeconds()).padStart(2, '0');
+  }
+
+  let idLote = `PROD-${parts.year}${parts.month}${parts.day}-${parts.hour}${parts.minute}`;
+  if (existingIdsSet.has(idLote)) {
+    idLote = `${idLote}-${parts.second}`;
+  }
+  const fechaHora = `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`;
+  return { idLote, fechaHora, createdAtIso: now.toISOString() };
+}
+
+function openFinishProductionModal() {
+  const doughName = FORMULAS_BASE[state.activeDough]?.nombre || state.activeDough;
+  const prodOrders = state.orders.filter(o => normalizarEstado(o.estado) === 'EN_PRODUCCION' && getTipoMasa(o) === state.activeDough);
+  if (prodOrders.length === 0) {
+    showToastNotification(`ℹ️ No hay pedidos en producción de "${doughName}".`);
+    return;
+  }
+
+  // Asegurar que el snapshot en memoria esté actualizado con la masa activa
+  if (!state.currentProductionSnapshot || state.currentProductionSnapshot.doughKey !== state.activeDough) {
+    renderProduccion();
+  }
+  const snap = state.currentProductionSnapshot;
+
+  const modal = document.getElementById('modal-finish-production');
+  if (!modal) return;
+
+  const doughEl = document.getElementById('finish-dough-name');
+  const summaryEl = document.getElementById('finish-orders-summary');
+  const kgEl = document.getElementById('finish-total-kg');
+  const unEl = document.getElementById('finish-total-un');
+  const pqEl = document.getElementById('finish-total-pq');
+  const adjBanner = document.getElementById('finish-adjustments-banner');
+  const adjText = document.getElementById('finish-adjustments-text');
+  const obsInput = document.getElementById('input-finish-observaciones');
+
+  if (doughEl) doughEl.textContent = snap.tipoMasa;
+  if (summaryEl) summaryEl.textContent = `${snap.totalItems} ítem(s) • ${snap.totalClientes} cliente(s)`;
+  if (kgEl) kgEl.textContent = `${snap.masaTotalKg.toFixed(2)} Kg`;
+  if (unEl) unEl.textContent = `${snap.totalUnidades.toLocaleString()} un`;
+  if (pqEl) pqEl.textContent = `${snap.totalPaquetes.toLocaleString()} pq`;
+
+  const totalAdj = (snap.ajustesRuedasCount || 0) + (snap.ajustesPaquetesCount || 0);
+  if (adjBanner && adjText) {
+    if (totalAdj > 0) {
+      adjBanner.classList.remove('hidden');
+      const parts = [];
+      if (snap.ajustesRuedasCount > 0) parts.push(`${snap.ajustesRuedasCount} ajuste(s) en ruedas (+/-)`);
+      if (snap.ajustesPaquetesCount > 0) parts.push(`${snap.ajustesPaquetesCount} ajuste(s) de paquetes`);
+      adjText.textContent = `Se registrarán ${parts.join(' y ')} en el historial.`;
+    } else {
+      adjBanner.classList.add('hidden');
+    }
+  }
+
+  if (obsInput) obsInput.value = '';
+
+  lastFocusedElement = document.activeElement;
+  modal.showModal();
+}
+
+function closeFinishProductionModal() {
+  const modal = document.getElementById('modal-finish-production');
+  if (modal && modal.open) {
+    modal.close();
+  }
+  if (lastFocusedElement) {
+    lastFocusedElement.focus();
+    lastFocusedElement = null;
+  }
+}
+
+function clearClosedDoughAdjustments(doughKey) {
+  let changedDiscounts = false;
+  Object.keys(state.productionDiscounts || {}).forEach(k => {
+    if (k.startsWith(`${doughKey}:::`)) {
+      delete state.productionDiscounts[k];
+      changedDiscounts = true;
+    }
+  });
+  if (changedDiscounts) {
+    saveLocalProductionDiscounts(state.productionDiscounts);
+  }
+
+  let changedWheels = false;
+  Object.keys(state.wheelAdjustments || {}).forEach(k => {
+    if (k.startsWith(`${doughKey}_`)) {
+      delete state.wheelAdjustments[k];
+      changedWheels = true;
+    }
+  });
+  if (changedWheels) {
+    saveLocalWheelAdjustments(state.wheelAdjustments);
+  }
+}
+
+async function confirmFinishProduction() {
+  const doughKey = state.activeDough;
+  const doughName = FORMULAS_BASE[doughKey]?.nombre || doughKey;
+  const prodOrders = state.orders.filter(o => normalizarEstado(o.estado) === 'EN_PRODUCCION' && getTipoMasa(o) === doughKey);
+  if (prodOrders.length === 0) {
+    closeFinishProductionModal();
+    showToastNotification(`ℹ️ No hay pedidos en producción de "${doughName}".`);
+    return;
+  }
+
+  const snap = state.currentProductionSnapshot || {
+    doughKey,
+    tipoMasa: doughName,
+    masaTotalKg: Number(((state.currentDoughTotalGramos || 0) / 1000).toFixed(2)),
+    totalUnidades: state.currentTotalPanes || 0,
+    totalPaquetes: state.currentTotalPaquetes || 0,
+    totalItems: prodOrders.length,
+    totalClientes: [...new Set(prodOrders.map(o => o.cliente))].length,
+    clientes: [...new Set(prodOrders.map(o => o.cliente))],
+    ajustesPaquetesCount: 0,
+    ajustesRuedasCount: 0,
+    toppings: [],
+    ruedas: []
+  };
+
+  const obsInput = document.getElementById('input-finish-observaciones');
+  const observaciones = (obsInput && obsInput.value.trim()) ? obsInput.value.trim() : 'Sin novedades';
+
+  // 1. Generar ID_Lote y Fecha_Hora (America/Caracas) y guardar respaldo inmediato en localStorage
+  const localBackup = getLocalHistorialBackup();
+  const existingIds = new Set(localBackup.map(r => r.idLote));
+  const { idLote, fechaHora, createdAtIso } = generateCaracasBatchMeta(existingIds);
+
+  const historyRecord = {
+    idLote,
+    fechaHora,
+    createdAtIso,
+    doughKey: snap.doughKey,
+    tipoMasa: snap.tipoMasa,
+    masaTotalKg: snap.masaTotalKg,
+    totalUnidades: snap.totalUnidades,
+    totalPaquetes: snap.totalPaquetes,
+    detalle: {
+      doughKey: snap.doughKey,
+      totalItems: snap.totalItems,
+      totalClientes: snap.totalClientes,
+      clientes: snap.clientes,
+      ajustesPaquetesCount: snap.ajustesPaquetesCount || 0,
+      ajustesRuedasCount: snap.ajustesRuedasCount || 0,
+      toppings: snap.toppings || [],
+      ruedas: snap.ruedas || []
+    },
+    observaciones,
+    synced: false
+  };
+
+  // Guardar inmediatamente en localStorage antes de cualquier llamada de red
+  localBackup.unshift(historyRecord);
+  saveLocalHistorialBackup(localBackup);
+  mergeProductionHistory(state.productionHistory, localBackup);
+
+  // 2. Pasar los pedidos de la masa activa a REALIZADO y limpiar ajustes de esa tanda
+  const rowIndices = prodOrders.map(o => o.rowIndex);
+  state.orders.forEach(o => {
+    if (rowIndices.includes(o.rowIndex)) {
+      o.estado = 'REALIZADO';
+      state.selectedOrders.delete(o.rowIndex);
+    }
+  });
+  saveLocalOrders();
+  clearClosedDoughAdjustments(doughKey);
+
+  closeFinishProductionModal();
+  renderAllViews();
+
+  // 3. Sincronizar estado de pedidos + snapshot de historial con Google Apps Script
+  if (state.apiUrl) {
+    showSyncIndicator(true);
+    try {
+      const statusPromise = fetch(state.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({
+          action: 'updateOrderStatus',
+          rowIndices: rowIndices,
+          status: 'REALIZADO'
+        })
+      });
+
+      const historyPromise = postHistoryRecordToSheets(historyRecord);
+      const [, histRes] = await Promise.all([statusPromise, historyPromise]);
+
+      if (histRes && histRes.success) {
+        markLocalHistoryRecordSynced(idLote);
+        showToastNotification(`🎉 ¡Tanda ${idLote} (${doughName}) cerrada y guardada en Historial_Produccion!`);
+      } else {
+        showToastNotification(`⚠️ Tanda ${idLote} cerrada y respaldada localmente. Pulsa "Actualizar" para sincronizar el historial.`);
+      }
+    } catch (err) {
+      console.error('Error al sincronizar cierre de tanda con Sheets:', err);
+      showToastNotification(`💾 Tanda ${idLote} guardada en respaldo local (sin red). Sincronízala luego al pulsar "Actualizar".`);
+    } finally {
+      showSyncIndicator(false);
+      updateNavCounters();
+      if (state.activeTab === 'historial') renderHistorial();
+    }
+  } else {
+    showToastNotification(`🎉 ¡Tanda ${idLote} (${doughName}) cerrada y guardada en el Historial local!`);
+  }
+}
+
+async function postHistoryRecordToSheets(record) {
+  if (!state.apiUrl) return { success: false, error: 'API URL no configurada' };
+  const res = await fetch(state.apiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({
+      action: 'saveProductionHistory',
+      idLote: record.idLote,
+      fechaHora: record.fechaHora,
+      tipoMasa: record.tipoMasa,
+      masaTotalKg: record.masaTotalKg,
+      totalUnidades: record.totalUnidades,
+      totalPaquetes: record.totalPaquetes,
+      detalle: record.detalle,
+      observaciones: record.observaciones
+    })
+  });
+  return res.json();
+}
+
+function markLocalHistoryRecordSynced(idLote) {
+  const backup = getLocalHistorialBackup();
+  let changed = false;
+  backup.forEach(item => {
+    if (item.idLote === idLote && !item.synced) {
+      item.synced = true;
+      delete item.syncError;
+      changed = true;
+    }
+  });
+  if (changed) saveLocalHistorialBackup(backup);
+
+  state.productionHistory.forEach(item => {
+    if (item.idLote === idLote) {
+      item.synced = true;
+      delete item.syncError;
+    }
+  });
+}
+
+async function syncPendingProductionHistory(silent = false) {
+  const backup = getLocalHistorialBackup();
+  const pending = backup.filter(r => !r.synced);
+  if (pending.length === 0) return 0;
+
+  if (!state.apiUrl) {
+    if (!silent) {
+      showToastNotification('ℹ️ Configura la URL de Google Apps Script para sincronizar los cierres pendientes.');
+    }
+    return 0;
+  }
+
+  let syncedCount = 0;
+  for (const record of pending) {
+    try {
+      const data = await postHistoryRecordToSheets(record);
+      if (data && data.success) {
+        markLocalHistoryRecordSynced(record.idLote);
+        syncedCount++;
+      }
+    } catch (err) {
+      console.warn(`No se pudo sincronizar lote ${record.idLote}:`, err);
+    }
+  }
+
+  if (!silent) {
+    if (syncedCount > 0) {
+      showToastNotification(`✅ Se sincronizaron ${syncedCount} cierre(s) pendiente(s) con Google Sheets.`);
+    } else {
+      showToastNotification('⚠️ No se pudieron sincronizar los cierres pendientes. Revisa tu conexión.');
+    }
+  }
+  return syncedCount;
+}
+
+function mergeProductionHistory(remoteList = [], localList = []) {
+  const byId = new Map();
+
+  // Primero los remotos (fuente oficial de Sheets)
+  (remoteList || []).forEach(r => {
+    if (r && r.idLote) {
+      byId.set(r.idLote, { ...r, synced: true });
+    }
+  });
+
+  // Luego los locales (conserva pendientes de sincronización o modo offline)
+  (localList || []).forEach(l => {
+    if (l && l.idLote) {
+      if (byId.has(l.idLote)) {
+        // Ya existe en Sheets -> marcar como sincronizado en respaldo local
+        if (!l.synced) markLocalHistoryRecordSynced(l.idLote);
+      } else {
+        byId.set(l.idLote, { ...l });
+      }
+    }
+  });
+
+  const merged = Array.from(byId.values());
+  merged.sort((a, b) => {
+    const ta = parseDateToTimestamp(a.fechaHora) || (a.createdAtIso ? new Date(a.createdAtIso).getTime() : 0);
+    const tb = parseDateToTimestamp(b.fechaHora) || (b.createdAtIso ? new Date(b.createdAtIso).getTime() : 0);
+    if (tb !== ta) return tb - ta;
+    return String(b.idLote || '').localeCompare(String(a.idLote || ''));
+  });
+
+  state.productionHistory = merged;
+  return merged;
+}
+
+async function loadProductionHistory() {
+  const localBackup = getLocalHistorialBackup();
+
+  if (state.apiUrl) {
+    try {
+      const res = await fetch(`${state.apiUrl}?action=getProductionHistory`);
+      const data = await res.json();
+      if (data && data.success && Array.isArray(data.history)) {
+        mergeProductionHistory(data.history, localBackup);
+        updateNavCounters();
+        return;
+      }
+    } catch (err) {
+      console.warn('No se pudo cargar Historial_Produccion desde Sheets, usando respaldo local:', err);
+    }
+  }
+
+  mergeProductionHistory([], localBackup);
+  updateNavCounters();
+}
+
+function detectDoughKeyFromRecord(record) {
+  if (record.doughKey) return record.doughKey;
+  if (record.detalle && record.detalle.doughKey) return record.detalle.doughKey;
+  const t = normalizarTexto(record.tipoMasa || '');
+  if (t.includes('papa')) return 'papa';
+  if (t.includes('dulce')) return 'dulce';
+  if (t.includes('burrero')) return 'burrero';
+  if (t.includes('jamon')) return 'jamon';
+  return 'brioche';
+}
+
+function getDoughPillMeta(doughKey, fallbackName) {
+  const map = {
+    brioche: { icon: '🟡', cls: 'bg-amber-500/20 text-amber-300 border-amber-500/35' },
+    papa: { icon: '🥔', cls: 'bg-orange-500/20 text-orange-300 border-orange-500/35' },
+    dulce: { icon: '🍬', cls: 'bg-pink-500/20 text-pink-300 border-pink-500/35' },
+    burrero: { icon: '🌭', cls: 'bg-yellow-500/20 text-yellow-300 border-yellow-500/35' },
+    jamon: { icon: '🥓', cls: 'bg-rose-500/20 text-rose-300 border-rose-500/35' }
+  };
+  const m = map[doughKey] || map.brioche;
+  return { icon: m.icon, cls: m.cls, label: fallbackName || FORMULAS_BASE[doughKey]?.nombre || doughKey };
+}
+
+function syncHistorialToggleAllButton() {
+  const btn = document.getElementById('btn-historial-toggle-all');
+  const container = document.getElementById('historial-list');
+  if (!btn || !container) return;
+  const items = Array.from(container.querySelectorAll(':scope > details.historial-card'));
+  const allOpen = items.length > 0 && items.every(d => d.open);
+  btn.setAttribute('aria-expanded', allOpen ? 'true' : 'false');
+  const exp = btn.querySelector('.label-expand');
+  const col = btn.querySelector('.label-collapse');
+  if (exp) exp.classList.toggle('hidden', allOpen);
+  if (col) col.classList.toggle('hidden', !allOpen);
+}
+
+function renderHistorial() {
+  const container = document.getElementById('historial-list');
+  if (!container) return;
+
+  // Asegurar que tenemos al menos el respaldo local cargado
+  if (state.productionHistory.length === 0) {
+    mergeProductionHistory([], getLocalHistorialBackup());
+  }
+
+  const allRecords = state.productionHistory || [];
+  const pendingRecords = allRecords.filter(r => !r.synced);
+
+  // Botón de sincronizar pendientes
+  const btnSyncPending = document.getElementById('btn-sync-pending-historial');
+  const pendingCountEl = document.getElementById('historial-pending-sync-count');
+  if (btnSyncPending) {
+    if (pendingRecords.length > 0) {
+      btnSyncPending.classList.remove('hidden');
+      btnSyncPending.classList.add('flex');
+      if (pendingCountEl) pendingCountEl.textContent = pendingRecords.length;
+    } else {
+      btnSyncPending.classList.add('hidden');
+      btnSyncPending.classList.remove('flex');
+    }
+  }
+
+  // Filtrar registros
+  const term = (state.searchTermHistorial || '').trim();
+  const filtered = allRecords.filter(r => {
+    const dk = detectDoughKeyFromRecord(r);
+    if (state.filterDoughHistorial !== 'ALL' && dk !== state.filterDoughHistorial) {
+      return false;
+    }
+
+    const ruedas = (r.detalle && Array.isArray(r.detalle.ruedas)) ? r.detalle.ruedas : [];
+    const toppings = (r.detalle && Array.isArray(r.detalle.toppings)) ? r.detalle.toppings : [];
+    const wheelAdjCount = ruedas.filter(w => Number(w.ajusteManual) !== 0).length;
+    const packAdjCount = toppings.reduce((acc, t) => acc + (t.formatos || []).filter(f => Number(f.ajustePaquetes) !== 0).length, 0);
+    const hasNotes = r.observaciones && r.observaciones.trim().toLowerCase() !== 'sin novedades';
+
+    if (state.filterAuditHistorial === 'WITH_ADJUSTMENTS' && (wheelAdjCount + packAdjCount) === 0) return false;
+    if (state.filterAuditHistorial === 'WITH_NOTES' && !hasNotes) return false;
+    if (state.filterAuditHistorial === 'PENDING_SYNC' && r.synced) return false;
+
+    if (term) {
+      const haystack = [
+        r.idLote,
+        r.fechaHora,
+        r.tipoMasa,
+        r.observaciones,
+        ...toppings.map(t => t.topping),
+        ...toppings.flatMap(t => (t.formatos || []).map(f => f.producto)),
+        ...(r.detalle && Array.isArray(r.detalle.clientes) ? r.detalle.clientes : [])
+      ].join(' ').toLowerCase();
+      if (!haystack.includes(term)) return false;
+    }
+    return true;
+  });
+
+  // Actualizar KPIs
+  const totalKg = filtered.reduce((sum, r) => sum + (parseFloat(r.masaTotalKg) || 0), 0);
+  const totalUn = filtered.reduce((sum, r) => sum + (parseInt(r.totalUnidades, 10) || 0), 0);
+  const withAuditCount = filtered.filter(r => {
+    const ruedas = (r.detalle && Array.isArray(r.detalle.ruedas)) ? r.detalle.ruedas : [];
+    const toppings = (r.detalle && Array.isArray(r.detalle.toppings)) ? r.detalle.toppings : [];
+    const hasAdj = ruedas.some(w => Number(w.ajusteManual) !== 0) ||
+      toppings.some(t => (t.formatos || []).some(f => Number(f.ajustePaquetes) !== 0));
+    const hasNotes = r.observaciones && r.observaciones.trim().toLowerCase() !== 'sin novedades';
+    return hasAdj || hasNotes;
+  }).length;
+
+  const badgeTotal = document.getElementById('historial-total-badge');
+  const kpiLotes = document.getElementById('historial-kpi-lotes');
+  const kpiKg = document.getElementById('historial-kpi-kg');
+  const kpiUn = document.getElementById('historial-kpi-unidades');
+  const kpiAdj = document.getElementById('historial-kpi-ajustes');
+  if (badgeTotal) badgeTotal.textContent = `${filtered.length} ${filtered.length === 1 ? 'cierre' : 'cierres'}`;
+  if (kpiLotes) kpiLotes.textContent = filtered.length.toLocaleString();
+  if (kpiKg) kpiKg.textContent = `${totalKg.toFixed(2)} Kg`;
+  if (kpiUn) kpiUn.textContent = `${totalUn.toLocaleString()} un`;
+  if (kpiAdj) kpiAdj.textContent = withAuditCount.toLocaleString();
+
+  if (filtered.length === 0) {
+    container.innerHTML = `
+      <div class="bg-slate-900/80 border border-slate-800 rounded-3xl p-10 text-center">
+        <div class="text-4xl mb-3" aria-hidden="true">📜</div>
+        <p class="text-base font-bold text-slate-200">No hay cierres de producción para mostrar</p>
+        <p class="text-xs text-slate-400 mt-1">
+          Cuando presiones <strong>"Producción Terminada"</strong> en la pestaña Producción TV, cada tanda quedará auditada aquí automáticamente.
+        </p>
+      </div>
+    `;
+    syncHistorialToggleAllButton();
+    return;
+  }
+
+  container.innerHTML = filtered.map((rec, idx) => {
+    const dk = detectDoughKeyFromRecord(rec);
+    const pill = getDoughPillMeta(dk, rec.tipoMasa);
+    const detalle = rec.detalle || {};
+    const ruedas = Array.isArray(detalle.ruedas) ? detalle.ruedas : [];
+    const toppings = Array.isArray(detalle.toppings) ? detalle.toppings : [];
+    const clientes = Array.isArray(detalle.clientes) ? detalle.clientes : [];
+
+    const wheelAdjCount = ruedas.filter(w => Number(w.ajusteManual) !== 0).length;
+    const packAdjCount = toppings.reduce((acc, t) => acc + (t.formatos || []).filter(f => Number(f.ajustePaquetes) !== 0).length, 0);
+    const totalAdj = wheelAdjCount + packAdjCount;
+    const hasNotes = rec.observaciones && rec.observaciones.trim().toLowerCase() !== 'sin novedades';
+
+    const syncBadge = rec.synced
+      ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 whitespace-nowrap">✅ Sincronizado</span>`
+      : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 whitespace-nowrap">⏳ Pendiente local</span>`;
+
+    const adjBadge = totalAdj > 0
+      ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 whitespace-nowrap">⚡ ${totalAdj} ajuste${totalAdj === 1 ? '' : 's'}</span>`
+      : '';
+
+    const notesBadge = hasNotes
+      ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30 whitespace-nowrap">📝 Con notas</span>`
+      : '';
+
+    // Tabla de Ruedas (Auditoría Pedido vs Real)
+    const ruedasHtml = ruedas.length > 0 ? ruedas.map(w => {
+      const adj = Number(w.ajusteManual) || 0;
+      const adjHtml = adj > 0
+        ? `<span class="px-2 py-0.5 rounded-lg text-xs font-mono font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">+${adj} un</span>`
+        : (adj < 0
+          ? `<span class="px-2 py-0.5 rounded-lg text-xs font-mono font-black bg-rose-500/20 text-rose-300 border border-rose-500/40">${adj} un</span>`
+          : `<span class="text-xs font-mono text-slate-500">0</span>`);
+
+      const tamanoRueda = Number(w.tamanoRueda) || (Number(w.pesoGr) >= 120 ? 18 : 36);
+      const fallbackCalc = calcularRuedasDesdeUnidades(w.unidadesTotales ?? w.unidadesBase ?? 0, tamanoRueda);
+      const ruedasNum = (typeof w.ruedasCalculadas === 'number' && !isNaN(w.ruedasCalculadas))
+        ? w.ruedasCalculadas
+        : fallbackCalc.cantidad;
+      const sobranteRueda = (typeof w.unidadesSobrantesRueda === 'number' && !isNaN(w.unidadesSobrantesRueda))
+        ? w.unidadesSobrantesRueda
+        : fallbackCalc.unidades;
+      const sobranteStr = sobranteRueda > 0
+        ? `<span class="text-emerald-400 font-bold">+${sobranteRueda}</span>`
+        : (sobranteRueda < 0 ? `<span class="text-rose-400 font-bold">${sobranteRueda}</span>` : `<span class="text-slate-500">0</span>`);
+
+      return `
+        <tr class="border-b border-slate-800/70 text-xs">
+          <td class="py-2 pr-2 font-bold text-slate-200">
+            <span class="font-mono text-amber-300">${w.pesoGr}g</span>
+            <span class="text-slate-400 ml-1">${escapeHtml(w.etiqueta || '')}</span>
+            <span class="block text-[10px] text-slate-500">${escapeHtml(w.seccion || '')} • ${tamanoRueda} un/rueda</span>
+          </td>
+          <td class="py-2 px-2 text-center font-mono text-slate-300">${w.unidadesBase ?? w.unidadesTotales} → <strong class="text-white">${w.unidadesTotales}</strong></td>
+          <td class="py-2 px-2 text-center font-mono font-black text-white">${ruedasNum} r (${sobranteStr})</td>
+          <td class="py-2 pl-2 text-right">${adjHtml}</td>
+        </tr>
+      `;
+    }).join('') : `<tr><td colspan="4" class="py-3 text-center text-xs text-slate-500 italic">Sin detalle de ruedas registrado</td></tr>`;
+
+    // Lista de Toppings y Formatos
+    const toppingsHtml = toppings.length > 0 ? toppings.map(t => {
+      const formatosRows = (t.formatos || []).map(f => {
+        const adjP = Number(f.ajustePaquetes) || 0;
+        const adjTag = adjP > 0
+          ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[10px] font-bold">+${adjP} pq</span>`
+          : (adjP < 0 ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono text-[10px] font-bold">${adjP} pq</span>` : '');
+        return `
+          <div class="flex items-center justify-between gap-2 text-xs py-1 border-t border-slate-800/50">
+            <span class="text-slate-300 truncate">${escapeHtml(f.producto)} <span class="text-slate-500">(${f.pesoGr}g)</span></span>
+            <span class="font-mono font-bold text-slate-200 shrink-0">${f.unidadesNetas} un / ${f.paquetesNetos} pq${adjTag}</span>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="bg-slate-950/70 rounded-xl p-2.5 border border-slate-800/80">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            ${getToppingBadgeHtml(t.topping)}
+            <span class="font-mono text-xs font-black text-amber-300">${t.totalUnidades} un <span class="text-slate-400 font-normal">(${t.totalPaquetes} pq)</span></span>
+          </div>
+          ${formatosRows}
+        </div>
+      `;
+    }).join('') : `<p class="text-xs text-slate-500 italic py-2">Sin detalle de toppings registrado</p>`;
+
+    return `
+      <details class="historial-card" ${idx === 0 ? 'open' : ''}>
+        <summary class="historial-summary">
+          <div class="flex-1 flex flex-wrap items-center justify-between gap-3 min-w-0">
+            <div class="flex items-center gap-2.5 flex-wrap min-w-0">
+              <span class="font-mono text-xs font-black text-cyan-300 bg-cyan-950/70 px-2.5 py-1 rounded-lg border border-cyan-500/30">${escapeHtml(rec.idLote)}</span>
+              <span class="text-xs font-mono text-slate-300">${escapeHtml(rec.fechaHora || '')}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-black border ${pill.cls}">${pill.icon} ${escapeHtml(pill.label)}</span>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+              <div class="flex items-center gap-2 font-mono text-xs bg-slate-950/80 px-3 py-1 rounded-xl border border-slate-800">
+                <span class="font-black text-amber-400">${Number(rec.masaTotalKg || 0).toFixed(2)} Kg</span>
+                <span class="text-slate-600">•</span>
+                <span class="font-black text-white">${Number(rec.totalUnidades || 0).toLocaleString()} un</span>
+                <span class="text-slate-600">•</span>
+                <span class="font-bold text-emerald-400">${Number(rec.totalPaquetes || 0).toLocaleString()} pq</span>
+              </div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${syncBadge}
+                ${adjBadge}
+                ${notesBadge}
+              </div>
+            </div>
+          </div>
+        </summary>
+
+        <div class="historial-card-body px-4 sm:px-5 pb-5 pt-2 border-t border-slate-800/80 space-y-4">
+          <!-- Observaciones -->
+          <div class="rounded-2xl p-3.5 border ${hasNotes ? 'bg-purple-950/25 border-purple-500/30' : 'bg-slate-950/60 border-slate-800/80'} flex items-start justify-between gap-3 flex-wrap">
+            <div class="text-xs">
+              <span class="font-black uppercase tracking-wider ${hasNotes ? 'text-purple-300' : 'text-slate-400'} block mb-0.5">📝 Observaciones de Planta</span>
+              <p class="text-slate-200 font-medium">${escapeHtml(rec.observaciones || 'Sin novedades')}</p>
+            </div>
+            ${!rec.synced ? `
+              <button type="button" class="btn-sync-single-lote px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition-all cursor-pointer shrink-0" data-lote="${escapeHtml(rec.idLote)}">
+                🔄 Sincronizar este cierre
+              </button>
+            ` : ''}
+          </div>
+
+          <!-- Detalle 2 columnas: Ruedas vs Toppings -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-slate-950/50 rounded-2xl p-3.5 border border-slate-800/80">
+              <div class="text-xs font-black uppercase tracking-wider text-amber-300 mb-2">⚙️ Auditoría de Ruedas y Ajustes (+/-)</div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+                      <th class="pb-1.5 pr-2">Formato / Peso</th>
+                      <th class="pb-1.5 px-2 text-center">Pedido → Real</th>
+                      <th class="pb-1.5 px-2 text-center">Ruedas</th>
+                      <th class="pb-1.5 pl-2 text-right">Ajuste</th>
+                    </tr>
+                  </thead>
+                  <tbody>${ruedasHtml}</tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="bg-slate-950/50 rounded-2xl p-3.5 border border-slate-800/80">
+              <div class="text-xs font-black uppercase tracking-wider text-cyan-300 mb-2">🥯 Consolidado por Toppings y Formatos</div>
+              <div class="space-y-2">
+                ${toppingsHtml}
+              </div>
+            </div>
+          </div>
+
+          ${clientes.length > 0 ? `
+            <div class="text-[11px] text-slate-400 flex items-center gap-1.5 flex-wrap pt-1">
+              <span class="font-bold text-slate-300">Clientes incluidos (${clientes.length}):</span>
+              <span>${escapeHtml(clientes.join(', '))}</span>
+            </div>
+          ` : ''}
+        </div>
+      </details>
+    `;
+  }).join('');
+
+  // Escuchar toggles individuales para mantener el botón "Expandir/Colapsar todos" sincronizado
+  container.querySelectorAll(':scope > details.historial-card').forEach(d => {
+    d.addEventListener('toggle', syncHistorialToggleAllButton);
+  });
+
+  // Botones individuales de reintento de sincronización
+  container.querySelectorAll('.btn-sync-single-lote').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      const loteId = e.currentTarget.dataset.lote;
+      const rec = getLocalHistorialBackup().find(r => r.idLote === loteId);
+      if (!rec) return;
+      if (!state.apiUrl) {
+        showToastNotification('ℹ️ Configura la URL de Google Apps Script para sincronizar.');
+        return;
+      }
+      e.currentTarget.disabled = true;
+      e.currentTarget.textContent = 'Sincronizando...';
+      try {
+        const res = await postHistoryRecordToSheets(rec);
+        if (res && res.success) {
+          markLocalHistoryRecordSynced(loteId);
+          showToastNotification(`✅ Lote ${loteId} sincronizado con Google Sheets.`);
+        } else {
+          showToastNotification(`⚠️ No se pudo sincronizar ${loteId}.`);
+        }
+      } catch (err) {
+        showToastNotification(`⚠️ Error de red al sincronizar ${loteId}.`);
+      } finally {
+        updateNavCounters();
+        renderHistorial();
+      }
+    });
+  });
+
+  syncHistorialToggleAllButton();
 }
 

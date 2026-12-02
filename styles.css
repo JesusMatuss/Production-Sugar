@@ -5,6 +5,8 @@
 
 :root {
   /* --- PALETA MODO CLARO CÁLIDO (POR DEFECTO) --- */
+  color-scheme: light;
+  --focus-ring: #B46528;
   --bg-app: #FAF7F2;                /* Blanco Harina / Crema Suave */
   --bg-surface: #FFFFFF;            /* Blanco Puro Cálido */
   --bg-surface-subtle: #F2ECE1;     /* Arena / Masa Cruda */
@@ -40,6 +42,8 @@
 
 html.dark {
   /* --- PALETA MODO OSCURO (TV & PLANTA) --- */
+  color-scheme: dark;
+  --focus-ring: #FBBF24;
   --bg-app: #0b0f19;
   --bg-surface: #0f172a;
   --bg-surface-subtle: #020617;
@@ -190,10 +194,10 @@ html:not(.dark) header nav {
   background-color: var(--bg-surface-subtle) !important;
   border-color: var(--border-color) !important;
 }
-html:not(.dark) header nav button:not(.bg-amber-500):not(.bg-purple-600) {
+html:not(.dark) header nav button:not(.bg-amber-500):not(.bg-purple-600):not(.bg-cyan-500) {
   color: var(--text-secondary) !important;
 }
-html:not(.dark) header nav button:not(.bg-amber-500):not(.bg-purple-600):hover {
+html:not(.dark) header nav button:not(.bg-amber-500):not(.bg-purple-600):not(.bg-cyan-500):hover {
   background-color: #E6DDD0 !important;
   color: var(--text-main) !important;
 }
@@ -206,6 +210,16 @@ html:not(.dark) header nav button.bg-purple-600 {
   background-color: #7E3A94 !important;
   color: #FFFFFF !important;
   box-shadow: 0 4px 14px rgba(126, 58, 148, 0.3) !important;
+}
+html:not(.dark) header nav button.bg-cyan-500 {
+  background-color: #0E7490 !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 14px rgba(14, 116, 144, 0.28) !important;
+}
+html:not(.dark) #badge-nav-historial-pending {
+  background-color: #FDF3E7 !important;
+  color: #9A5B13 !important;
+  border-color: #F7D8B5 !important;
 }
 html:not(.dark) #badge-nav-deliverys {
   background-color: #EAF2F7 !important;
@@ -264,6 +278,7 @@ html:not(.dark) #view-deliverys > div:nth-child(2) {
 
 /* Inputs, Selects y Buscadores */
 html:not(.dark) input[type="text"],
+html:not(.dark) input[type="search"],
 html:not(.dark) input[type="number"],
 html:not(.dark) select {
   background-color: #FFFFFF !important;
@@ -271,14 +286,19 @@ html:not(.dark) select {
   color: var(--text-main) !important;
 }
 html:not(.dark) input[type="text"]::placeholder,
+html:not(.dark) input[type="search"]::placeholder,
 html:not(.dark) input[type="number"]::placeholder {
   color: var(--text-muted) !important;
 }
 html:not(.dark) input[type="text"]:focus,
+html:not(.dark) input[type="search"]:focus,
 html:not(.dark) input[type="number"]:focus,
 html:not(.dark) select:focus {
   border-color: var(--accent-primary) !important;
   box-shadow: 0 0 0 2px rgba(180, 101, 40, 0.15) !important;
+}
+html:not(.dark) input[type="search"]::-webkit-search-cancel-button {
+  cursor: pointer;
 }
 html:not(.dark) .pointer-events-none {
   color: var(--text-secondary) !important;
@@ -784,7 +804,7 @@ html:not(.dark) .btn-revertir-liquidacion:hover {
 /* Modales (Fórmula Panadera, Agregar Repartidor, Vaciar Producción) */
 html:not(.dark) #formula-modal > div:nth-child(2),
 html:not(.dark) #modal-add-driver > div:nth-child(2),
-html:not(.dark) #modal-clear-confirm > div:nth-child(2) {
+html:not(.dark) #modal-clear-confirm > div:first-child {
   background-color: var(--bg-surface) !important;
   border-color: var(--border-color) !important;
   box-shadow: 0 20px 40px -10px rgba(43, 30, 22, 0.25) !important;
@@ -827,6 +847,27 @@ html:not(.dark) #toast-notification {
   border-color: var(--status-ready-border) !important;
   color: var(--status-ready-text) !important;
   box-shadow: 0 10px 30px rgba(43, 30, 22, 0.12) !important;
+}
+html:not(.dark) #toast-notification[data-type="error"] {
+  border-color: #FCA5A5 !important;
+  color: #B91C1C !important;
+}
+html:not(.dark) #toast-notification[data-type="warning"] {
+  border-color: #FCD34D !important;
+  color: #92400E !important;
+}
+html:not(.dark) #toast-notification[data-type="info"] {
+  border-color: #7DD3FC !important;
+  color: #0369A1 !important;
+}
+html:not(.dark) #btn-close-toast {
+  background-color: var(--bg-surface-subtle) !important;
+  border-color: var(--border-color) !important;
+  color: var(--text-secondary) !important;
+}
+html:not(.dark) #btn-close-toast:hover {
+  background-color: #EAE2D4 !important;
+  color: var(--text-main) !important;
 }
 
 /* Botones Auxiliares de TV */
@@ -1085,17 +1126,105 @@ html.dark .text-slate-300,
 /* ============================================================== */
 /* REDISEÑO ALTA DENSIDAD: MODAL AGRUPADO POR TOPPINGS (REQ 2 & 3)*/
 /* ============================================================== */
-#modal-toppings-consolidado,
-#formula-modal {
-  width: 100vw !important;
-  height: 100vh !important;
-  max-width: 100vw !important;
-  max-height: 100vh !important;
+dialog {
+  background: rgba(15,23,42,0.95);
+  border: 1px solid rgba(30,41,59,0.7);
+  border-radius: 14px;
+  overflow: hidden;
+  max-height: 100dvh;
+  opacity: 0;
+  /* Permitir animar la salida y la entrada al top layer */
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Separado del shorthand para no romper navegadores antiguos */
+  transition-behavior: allow-discrete;
+}
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog[open] {
+  opacity: 1;
+}
+#modal-toppings-consolidado[open],
+#formula-modal[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: min(94dvh, 100dvh - 1.5rem);
+  padding: 0;
+}
+dialog::backdrop {
+  background-color: rgba(0, 0, 0, 0);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+dialog[open]::backdrop {
+  background-color: rgba(0, 0, 0, 0.55);
+}
+
+#modal-toppings-scroll-body {
+  overscroll-behavior: contain;
+  --scrollbar-thumb: #94a3b8;
+  --scrollbar-track: #0f172a;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  scrollbar-width: thin;
+}
+
+html:not(.dark) #modal-toppings-scroll-body {
+  --scrollbar-thumb: #8c6d53;
+  --scrollbar-track: #f5efe6;
+}
+
+@supports not (scrollbar-color: auto) {
+  #modal-toppings-scroll-body {
+    scrollbar-width: auto;
+  }
+  #modal-toppings-scroll-body::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  #modal-toppings-scroll-body::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+  #modal-toppings-scroll-body::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog {
+    transform: translateY(10px) scale(0.97);
+  }
+  dialog[open] {
+    transform: translateY(0) scale(1);
+    @starting-style {
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+    }
+  }
+  dialog::backdrop {
+    @starting-style {
+      background-color: rgba(0, 0, 0, 0);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog,
+  dialog::backdrop {
+    transition-duration: 0.1s;
+  }
 }
 
 #modal-products-grid {
   display: grid !important;
-  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)) !important;
+  /* min() evita desbordamiento horizontal en pantallas de 320px */
+  grid-template-columns: repeat(auto-fill, minmax(min(350px, 100%), 1fr)) !important;
   gap: 14px !important;
 }
 
@@ -1619,6 +1748,742 @@ html:not(.dark) .wheel-btn-reset {
 html:not(.dark) .wheel-btn-reset:hover {
   background: #F59E0B !important;
   color: #FFFFFF !important;
+}
+
+/* Modern table patterns: responsive overflow, striped rows, improved semantics */
+table caption {
+  caption-side: top;
+  margin-bottom: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--slate-400);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+table.text-left tbody tr {
+  border-bottom: 1px solid var(--slate-800/50);
+}
+
+table.text-left tbody tr:last-child {
+  border-bottom: none;
+}
+
+table.text-left tbody tr:hover {
+  background-color: var(--slate-950/50);
+}
+
+/* Focus-visible for keyboard navigation */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Striped rows for tables */
+tbody tr:nth-child(odd) {
+  background-color: var(--slate-950/50);
+}
+
+tbody tr:nth-child(even) {
+  background-color: var(--slate-900/50);
+}
+
+/* Improved form control styling */
+input[type="text"]:focus,
+input[type="search"]:focus,
+input[type="number"]:focus,
+select:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-color: var(--focus-ring);
+}
+
+/* Focus-visible state for dark mode */
+html.dark input:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-color: var(--focus-ring);
+}
+
+/* ============================================================== */
+/* MEJORAS DE ACCESIBILIDAD, RESPONSIVE Y MOVIMIENTO              */
+/* ============================================================== */
+
+html {
+  scrollbar-gutter: stable;
+}
+
+/* Texto visible solo para lectores de pantalla */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Enlace para saltar la navegación (visible al recibir foco) */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.65rem 1.1rem;
+  border-radius: 0.85rem;
+  background: var(--accent-primary);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.85rem;
+  text-decoration: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  transform: translateY(-180%);
+  transition: transform 0.15s ease;
+}
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* --------------------------------------------------------------- */
+/* TOASTS (región viva persistente, sin display:none)              */
+/* --------------------------------------------------------------- */
+.toast-region {
+  position: fixed;
+  left: 1rem;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: auto;
+  max-width: 28rem;
+  margin-left: auto;
+  pointer-events: none;
+}
+@media (min-width: 640px) {
+  .toast-region {
+    left: auto;
+    top: 5rem;
+    bottom: auto;
+    right: 1.5rem;
+    width: min(28rem, calc(100vw - 3rem));
+  }
+}
+
+.toast {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.95rem 1rem;
+  border-radius: 1rem;
+  background: rgba(15, 23, 42, 0.96);
+  border: 2px solid rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  box-shadow: 0 20px 45px -12px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  opacity: 0;
+  transform: translateY(-0.6rem);
+  transition-property: opacity, transform;
+  transition-duration: 0.22s;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+.toast.is-visible {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateY(0);
+}
+.toast[data-type="error"] {
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #fca5a5;
+}
+.toast[data-type="warning"] {
+  border-color: rgba(245, 158, 11, 0.6);
+  color: #fcd34d;
+}
+.toast[data-type="info"] {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #7dd3fc;
+}
+
+/* --------------------------------------------------------------- */
+/* TABLAS RESPONSIVAS CON CABECERA STICKY                          */
+/* --------------------------------------------------------------- */
+.table-wrapper {
+  max-width: 100%;
+  overflow: auto;
+  container-type: inline-size;
+  scrollbar-gutter: stable;
+}
+.table-wrapper table {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 34rem;
+}
+.table-wrapper thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-surface);
+}
+.table-wrapper tbody tr:hover {
+  background-color: rgba(148, 163, 184, 0.08);
+}
+
+/* Barras de desplazamiento discretas en contenedores con overflow */
+.overflow-x-auto,
+.overflow-y-auto,
+.table-wrapper {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  overscroll-behavior-x: contain;
+}
+.overflow-x-auto::-webkit-scrollbar,
+.overflow-y-auto::-webkit-scrollbar,
+.table-wrapper::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+.overflow-x-auto::-webkit-scrollbar-track,
+.overflow-y-auto::-webkit-scrollbar-track,
+.table-wrapper::-webkit-scrollbar-track {
+  background: transparent;
+}
+.overflow-x-auto::-webkit-scrollbar-thumb,
+.overflow-y-auto::-webkit-scrollbar-thumb,
+.table-wrapper::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.45);
+  border-radius: 999px;
+}
+html:not(.dark) .overflow-x-auto,
+html:not(.dark) .overflow-y-auto,
+html:not(.dark) .table-wrapper {
+  scrollbar-color: rgba(120, 100, 80, 0.4) transparent;
+}
+html:not(.dark) .overflow-x-auto::-webkit-scrollbar-thumb,
+html:not(.dark) .overflow-y-auto::-webkit-scrollbar-thumb,
+html:not(.dark) .table-wrapper::-webkit-scrollbar-thumb {
+  background-color: rgba(120, 100, 80, 0.4);
+}
+
+/* --------------------------------------------------------------- */
+/* HEADER Y NAVEGACIÓN EN PANTALLAS PEQUEÑAS                       */
+/* --------------------------------------------------------------- */
+@media (max-width: 1023px) {
+  .header-nav {
+    order: 3;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .header-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .header-nav > button {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 639px) {
+  .header-nav {
+    flex-wrap: wrap;
+    overflow: visible;
+    justify-content: center;
+  }
+  .header-nav > .nav-tab {
+    flex: 1 1 calc(50% - 0.25rem);
+    justify-content: center;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .header-nav > button {
+    min-height: 44px;
+  }
+  header button {
+    min-height: 40px;
+  }
+}
+
+/* --------------------------------------------------------------- */
+/* TRANSICIONES ENTRE VISTAS                                      */
+/* --------------------------------------------------------------- */
+::view-transition-old(root) {
+  animation: viewFadeOut 0.16s ease both;
+}
+::view-transition-new(root) {
+  animation: viewFadeIn 0.22s ease both;
+}
+@keyframes viewFadeOut {
+  to {
+    opacity: 0.4;
+  }
+}
+@keyframes viewFadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+#main-content > section:focus {
+  outline: none;
+}
+#main-content > section:focus-visible {
+  outline: 2px dashed var(--focus-ring);
+  outline-offset: 4px;
+}
+
+/* --------------------------------------------------------------- */
+/* PULIDO VISUAL: TIPOGRAFÍA Y MICROINTERACCIONES                  */
+/* --------------------------------------------------------------- */
+h1,
+h2,
+h3,
+h4 {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #orders-grid > div,
+  #entregas-grid > .entrega-card,
+  #deliverys-grid > div {
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+  #orders-grid > div:hover,
+  #entregas-grid > .entrega-card:hover,
+  #deliverys-grid > div:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* Transición suave al cambiar de tema (solo durante el cambio) */
+html.theme-transition,
+html.theme-transition body,
+html.theme-transition header,
+html.theme-transition header nav,
+html.theme-transition main,
+html.theme-transition dialog,
+html.theme-transition .toast,
+html.theme-transition #orders-grid > div,
+html.theme-transition #entregas-grid > .entrega-card,
+html.theme-transition #deliverys-grid > div {
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease !important;
+}
+
+/* --------------------------------------------------------------- */
+/* HISTORIAL DE PRODUCCIÓN: ACORDEONES NATIVOS (<details>)         */
+/* --------------------------------------------------------------- */
+.historial-accordion > details.historial-card {
+  background-color: rgba(15, 23, 42, 0.94);
+  border: 1.5px solid rgba(30, 41, 59, 0.95);
+  border-radius: 1.25rem;
+  overflow: hidden;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.historial-accordion > details.historial-card[open] {
+  border-color: rgba(6, 182, 212, 0.45);
+}
+
+.historial-accordion > details.historial-card > summary.historial-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.15s ease;
+}
+
+.historial-accordion > details.historial-card > summary.historial-summary::-webkit-details-marker {
+  display: none;
+}
+
+.historial-accordion > details.historial-card > summary.historial-summary:hover {
+  background-color: rgba(30, 41, 59, 0.45);
+}
+
+.historial-accordion > details.historial-card > summary.historial-summary::before {
+  content: "";
+  inline-size: 1.1rem;
+  block-size: 1.1rem;
+  flex-shrink: 0;
+  background-color: currentColor;
+  color: #94a3b8;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat center / contain;
+  rotate: -90deg;
+}
+
+.historial-accordion > details.historial-card[open] > summary.historial-summary::before {
+  rotate: 0deg;
+  color: #22d3ee;
+}
+
+.historial-accordion > details.historial-card::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.historial-accordion > details.historial-card:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .historial-accordion > details.historial-card > summary.historial-summary::before {
+    transition: rotate 0.2s ease, color 0.2s ease;
+  }
+  .historial-accordion > details.historial-card::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.28s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
+
+/* Modo Claro para Historial y Modal de Cierre de Tanda */
+html:not(.dark) #view-historial > div:first-child {
+  background-color: var(--bg-surface) !important;
+  border-color: var(--border-color) !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+html:not(.dark) #view-historial > div:first-child h2 {
+  color: var(--text-main) !important;
+}
+
+html:not(.dark) #view-historial > div:first-child p {
+  color: var(--text-secondary) !important;
+}
+
+html:not(.dark) #view-historial #historial-total-badge {
+  background-color: #E0F2FE !important;
+  color: #0E7490 !important;
+  border-color: #BAE6FD !important;
+}
+
+html:not(.dark) #view-historial #btn-historial-toggle-all {
+  background-color: var(--bg-surface-subtle) !important;
+  color: var(--text-main) !important;
+  border-color: #D9CBB7 !important;
+}
+
+html:not(.dark) #view-historial #btn-historial-toggle-all:hover {
+  background-color: #E6DDD0 !important;
+}
+
+/* 4 Tarjetas KPI superiores */
+html:not(.dark) #view-historial > div:nth-child(2) > div {
+  background-color: var(--bg-surface) !important;
+  border-color: var(--border-color) !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+html:not(.dark) #view-historial > div:nth-child(2) > div > span:first-child {
+  color: var(--text-secondary) !important;
+}
+
+html:not(.dark) #historial-kpi-lotes {
+  color: var(--text-main) !important;
+}
+
+html:not(.dark) #historial-kpi-kg {
+  color: var(--accent-primary) !important;
+}
+
+html:not(.dark) #historial-kpi-unidades {
+  color: #15803D !important;
+}
+
+html:not(.dark) #historial-kpi-ajustes {
+  color: #0E7490 !important;
+}
+
+/* Barra de filtros y búsqueda */
+html:not(.dark) #view-historial > div:nth-child(3) {
+  background-color: var(--bg-surface-subtle) !important;
+  border-color: var(--border-color) !important;
+  box-shadow: 0 4px 16px -2px rgba(43, 30, 22, 0.05) !important;
+}
+
+/* Estado vacío del historial */
+html:not(.dark) #historial-list > div {
+  background-color: var(--bg-surface) !important;
+  border-color: var(--border-color) !important;
+}
+
+html:not(.dark) #historial-list > div p.text-slate-200 {
+  color: var(--text-main) !important;
+}
+
+html:not(.dark) #historial-list > div p.text-slate-400 {
+  color: var(--text-secondary) !important;
+}
+
+/* Tarjetas Acordeón de Lotes */
+html:not(.dark) .historial-accordion > details.historial-card {
+  background-color: #FFFFFF !important;
+  border-color: #E3D8C6 !important;
+  box-shadow: 0 2px 12px rgba(43, 30, 22, 0.08) !important;
+}
+
+html:not(.dark) .historial-accordion > details.historial-card[open] {
+  border-color: #0E7490 !important;
+}
+
+html:not(.dark) .historial-accordion > details.historial-card > summary.historial-summary:hover {
+  background-color: #FAF7F2 !important;
+}
+
+html:not(.dark) .historial-accordion > details.historial-card > summary.historial-summary::before {
+  color: #6E5849;
+}
+
+html:not(.dark) .historial-accordion > details.historial-card[open] > summary.historial-summary::before {
+  color: #0E7490;
+}
+
+/* Badges y pills dentro del resumen y cuerpo del historial */
+html:not(.dark) #view-historial .bg-cyan-950\/70 {
+  background-color: #E0F2FE !important;
+  color: #0E7490 !important;
+  border-color: #BAE6FD !important;
+}
+
+html:not(.dark) #view-historial .bg-slate-950\/80,
+html:not(.dark) #view-historial .bg-slate-950\/60,
+html:not(.dark) #view-historial .bg-slate-950\/50 {
+  background-color: #FAF7F2 !important;
+  border-color: #E3D8C6 !important;
+}
+
+html:not(.dark) #view-historial .bg-slate-950\/70 {
+  background-color: #FFFFFF !important;
+  border-color: #E3D8C6 !important;
+}
+
+html:not(.dark) #view-historial .bg-purple-950\/25 {
+  background-color: #FAF5FF !important;
+  border-color: #D8B4FE !important;
+}
+
+html:not(.dark) #view-historial .historial-card-body {
+  border-top-color: #EFE7DA !important;
+}
+
+/* Textos de alto contraste en modo claro dentro de #view-historial */
+html:not(.dark) #view-historial .text-white,
+html:not(.dark) #view-historial .text-slate-200 {
+  color: var(--text-main) !important;
+}
+
+html:not(.dark) #view-historial .text-slate-300,
+html:not(.dark) #view-historial .text-slate-400 {
+  color: var(--text-secondary) !important;
+}
+
+html:not(.dark) #view-historial .text-slate-500,
+html:not(.dark) #view-historial .text-slate-600 {
+  color: var(--text-muted) !important;
+}
+
+html:not(.dark) #view-historial .text-amber-300,
+html:not(.dark) #view-historial .text-amber-400 {
+  color: #9A5B13 !important;
+}
+
+html:not(.dark) #view-historial .text-cyan-300 {
+  color: #0E7490 !important;
+}
+
+html:not(.dark) #view-historial .text-emerald-300,
+html:not(.dark) #view-historial .text-emerald-400 {
+  color: #15803D !important;
+}
+
+html:not(.dark) #view-historial .text-rose-300,
+html:not(.dark) #view-historial .text-rose-400 {
+  color: #BE123C !important;
+}
+
+html:not(.dark) #view-historial .text-purple-300 {
+  color: #6B21A8 !important;
+}
+
+html:not(.dark) #view-historial .text-orange-300 {
+  color: #C2410C !important;
+}
+
+html:not(.dark) #view-historial .text-pink-300 {
+  color: #BE185D !important;
+}
+
+html:not(.dark) #view-historial .text-yellow-300 {
+  color: #A16207 !important;
+}
+
+/* Pastillas de estado y ajustes en modo claro */
+html:not(.dark) #view-historial .bg-emerald-500\/15,
+html:not(.dark) #view-historial .bg-emerald-500\/20 {
+  background-color: #E8F5EC !important;
+  border-color: #B7E4C7 !important;
+}
+
+html:not(.dark) #view-historial .bg-rose-500\/20 {
+  background-color: #FFE4E6 !important;
+  border-color: #FECDD3 !important;
+}
+
+html:not(.dark) #view-historial .bg-amber-500\/20 {
+  background-color: #FDF3E7 !important;
+  border-color: #F7D8B5 !important;
+}
+
+html:not(.dark) #view-historial .bg-cyan-500\/15 {
+  background-color: #E0F2FE !important;
+  border-color: #BAE6FD !important;
+}
+
+html:not(.dark) #view-historial .bg-purple-500\/15 {
+  background-color: #F3E8FF !important;
+  border-color: #D8B4FE !important;
+}
+
+html:not(.dark) #view-historial .bg-orange-500\/20 {
+  background-color: #FFEDD5 !important;
+  border-color: #FDBA74 !important;
+}
+
+html:not(.dark) #view-historial .bg-pink-500\/20 {
+  background-color: #FCE7F3 !important;
+  border-color: #F9A8D4 !important;
+}
+
+html:not(.dark) #view-historial .bg-yellow-500\/20 {
+  background-color: #FEF9C3 !important;
+  border-color: #FDE047 !important;
+}
+
+html:not(.dark) #view-historial .border-slate-800,
+html:not(.dark) #view-historial .border-slate-800\/70,
+html:not(.dark) #view-historial .border-slate-800\/80,
+html:not(.dark) #view-historial .border-slate-800\/50 {
+  border-color: #E3D8C6 !important;
+}
+
+/* Modal de Cierre de Tanda en modo claro */
+html:not(.dark) #modal-finish-production > div {
+  background-color: #FFFFFF !important;
+  border-color: #0E7490 !important;
+}
+
+html:not(.dark) #modal-finish-production h3,
+html:not(.dark) #modal-finish-production #finish-total-un {
+  color: var(--text-main) !important;
+}
+
+html:not(.dark) #modal-finish-production p,
+html:not(.dark) #modal-finish-production label,
+html:not(.dark) #modal-finish-production #finish-orders-summary {
+  color: var(--text-secondary) !important;
+}
+
+html:not(.dark) #modal-finish-production .bg-slate-950\/90 {
+  background-color: #FAF7F2 !important;
+  border-color: #E3D8C6 !important;
+}
+
+html:not(.dark) #modal-finish-production .bg-slate-900 {
+  background-color: #FFFFFF !important;
+  border-color: #E3D8C6 !important;
+}
+
+html:not(.dark) #modal-finish-production #finish-dough-name {
+  background-color: #FDF3E7 !important;
+  color: #9A5B13 !important;
+  border-color: #F7D8B5 !important;
+}
+
+html:not(.dark) #modal-finish-production #finish-total-kg {
+  color: var(--accent-primary) !important;
+}
+
+html:not(.dark) #modal-finish-production #finish-total-pq {
+  color: #15803D !important;
+}
+
+html:not(.dark) #modal-finish-production #finish-adjustments-banner {
+  background-color: #FDF3E7 !important;
+  color: #9A5B13 !important;
+  border-color: #F7D8B5 !important;
+}
+
+html:not(.dark) #modal-finish-production #btn-cancel-finish,
+html:not(.dark) #modal-finish-production #btn-close-finish-x {
+  background-color: var(--bg-surface-subtle) !important;
+  color: var(--text-main) !important;
+  border-color: #D9CBB7 !important;
+}
+
+html:not(.dark) #modal-finish-production textarea {
+  background-color: #FAF7F2 !important;
+  border-color: #E3D8C6 !important;
+  color: #2B1E16 !important;
+}
+
+/* --------------------------------------------------------------- */
+/* RESPETO POR PREFERS-REDUCED-MOTION                              */
+/* --------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .entrega-card-body {
+    animation: none !important;
+  }
+  .carrusel-despacho-track.is-animating {
+    animation: none !important;
+    transform: none !important;
+  }
+  .carrusel-target-highlight {
+    animation: none !important;
+  }
+  .toast {
+    transform: none;
+    transition-duration: 0.01s;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+  #btn-pausar-carrusel {
+    display: none !important;
+  }
 }
 
 

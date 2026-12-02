@@ -2,7 +2,10 @@
 <html lang="es" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta id="meta-theme-color" name="theme-color" content="#FAF7F2">
+  <meta name="description" content="Gestión operativa de pedidos, producción y entregas de panadería SUGAR, optimizada para pantallas de planta.">
   <title>SUGAR - Pedidos & Producción TV</title>
   
   <!-- Script inicial de tema para prevenir parpadeo (Modo Claro Cálido de panadería por defecto) -->
@@ -72,6 +75,9 @@
 </head>
 <body class="bg-[#0b0f19] text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-amber-500 selection:text-slate-950">
 
+  <!-- Enlace de salto para navegación por teclado -->
+  <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
+
   <!-- ============================================================== -->
   <!-- HEADER PRINCIPAL -->
   <!-- ============================================================== -->
@@ -93,27 +99,31 @@
       </div>
 
       <!-- Navigation Tabs -->
-      <nav class="flex items-center p-1 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-inner">
-        <button id="nav-pedidos" class="px-3.5 lg:px-4 py-2 rounded-xl font-semibold text-xs lg:text-sm text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all">
+      <nav aria-label="Secciones principales" class="header-nav flex items-center p-1 bg-slate-900/90 rounded-2xl border border-slate-800 shadow-inner">
+        <button type="button" id="nav-pedidos" class="nav-tab px-3.5 lg:px-4 py-2 rounded-xl font-semibold text-xs lg:text-sm text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all">
           📋 Pedidos
         </button>
-        <button id="nav-produccion" class="px-3.5 lg:px-4 py-2.5 rounded-xl font-bold text-xs lg:text-sm bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20 transition-all">
+        <button type="button" id="nav-produccion" aria-current="page" class="nav-tab px-3.5 lg:px-4 py-2.5 rounded-xl font-bold text-xs lg:text-sm bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/20 transition-all">
           📺 Producción TV
         </button>
-        <button id="nav-entregas" class="px-3.5 lg:px-4 py-2 rounded-xl font-semibold text-xs lg:text-sm text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all">
+        <button type="button" id="nav-entregas" class="nav-tab px-3.5 lg:px-4 py-2 rounded-xl font-semibold text-xs lg:text-sm text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all">
           🚚 Entregas
         </button>
-        <button id="nav-deliverys" class="px-3.5 lg:px-4 py-2 rounded-xl font-semibold text-xs lg:text-sm text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-1.5">
-          <span>🛵</span> Deliverys
+        <button type="button" id="nav-deliverys" class="nav-tab px-3.5 lg:px-4 py-2 rounded-xl font-semibold text-xs lg:text-sm text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-1.5">
+          <span aria-hidden="true">🛵</span> Deliverys
           <span id="badge-nav-deliverys" class="hidden px-1.5 py-0.2 rounded-full bg-purple-500/30 text-purple-300 text-[10px] font-bold border border-purple-500/40">0</span>
+        </button>
+        <button type="button" id="nav-historial" class="nav-tab px-3.5 lg:px-4 py-2 rounded-xl font-semibold text-xs lg:text-sm text-slate-400 hover:text-white hover:bg-slate-800/80 transition-all flex items-center gap-1.5">
+          <span aria-hidden="true">📜</span> Historial
+          <span id="badge-nav-historial-pending" class="hidden px-1.5 py-0.2 rounded-full bg-amber-500/25 text-amber-300 text-[10px] font-bold border border-amber-500/40" title="Cierres pendientes de sincronizar">0</span>
         </button>
       </nav>
 
       <!-- System Controls & Clock -->
       <div class="flex items-center gap-2.5 sm:gap-3">
         <!-- Botón de Refrescar Manual (Visible para actualizar datos a demanda) -->
-        <button id="btn-manual-refresh" title="Actualizar datos desde Google Sheets ahora" class="flex items-center gap-1.5 sm:gap-2 px-3.5 py-1.5 rounded-xl font-black text-xs bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 shadow-md shadow-amber-500/25 active:scale-95 transition-all cursor-pointer">
-          <svg id="icon-refresh-manual" class="w-4 h-4 text-slate-950 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+        <button type="button" id="btn-manual-refresh" title="Actualizar datos desde Google Sheets ahora" aria-label="Actualizar datos desde Google Sheets ahora" class="flex items-center gap-1.5 sm:gap-2 px-3.5 py-1.5 rounded-xl font-black text-xs bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 shadow-md shadow-amber-500/25 active:scale-95 transition-all cursor-pointer">
+          <svg aria-hidden="true" id="icon-refresh-manual" class="w-4 h-4 text-slate-950 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
           <span id="text-refresh-manual">Actualizar</span>
         </button>
 
@@ -129,14 +139,14 @@
         </div>
 
         <!-- Botón de Selector de Tema (Modo Claro Cálido vs Modo Oscuro) -->
-        <button id="btn-theme-toggle" type="button" title="Alternar entre Modo Claro Cálido y Modo Oscuro" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E3D8C6] bg-[#F2ECE1] text-[#2B1E16] hover:bg-[#EAE2D4] font-bold text-xs transition-all cursor-pointer shadow-sm active:scale-95">
-          <span id="theme-toggle-icon" class="text-base leading-none">🌙</span>
+        <button type="button" id="btn-theme-toggle" title="Alternar entre Modo Claro Cálido y Modo Oscuro" aria-label="Cambiar a Modo Oscuro para TV" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E3D8C6] bg-[#F2ECE1] text-[#2B1E16] hover:bg-[#EAE2D4] font-bold text-xs transition-all cursor-pointer shadow-sm active:scale-95">
+          <span id="theme-toggle-icon" aria-hidden="true" class="text-base leading-none">🌙</span>
           <span id="theme-toggle-text" class="hidden sm:inline">Modo Oscuro</span>
         </button>
 
         <!-- Settings Button -->
-        <button id="btn-config-api" title="Configurar conexión con Google Apps Script" class="p-2 rounded-xl bg-slate-900 text-slate-400 hover:text-amber-400 border border-slate-800 hover:border-slate-700 transition-all">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        <button type="button" id="btn-config-api" title="Configurar conexión con Google Apps Script" aria-label="Configurar conexión con Google Apps Script" class="p-2 rounded-xl bg-slate-900 text-slate-400 hover:text-amber-400 border border-slate-800 hover:border-slate-700 transition-all">
+          <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
         </button>
       </div>
 
@@ -144,20 +154,23 @@
   </header>
 
   <!-- Notification Toast Global (Visible en todas las vistas) -->
-  <div id="toast-notification" class="fixed top-20 right-4 sm:right-6 z-50 hidden p-4 max-w-md rounded-2xl bg-slate-900/95 backdrop-blur-md border-2 border-emerald-500/40 text-emerald-300 text-sm font-semibold flex items-center justify-between gap-4 shadow-2xl animate-fade-in">
-    <div class="flex items-center gap-2.5">
-      <span class="text-xl">✅</span>
-      <span id="toast-message">Operación realizada con éxito.</span>
+  <div id="toast-region" class="toast-region" role="region" aria-label="Notificaciones">
+    <div id="toast-notification" class="toast">
+      <div id="toast-body" class="flex items-center gap-2.5 min-w-0" role="status" aria-live="polite" aria-atomic="true">
+        <span id="toast-icon" class="text-xl shrink-0" aria-hidden="true">✅</span>
+        <span id="toast-message" class="min-w-0"></span>
+      </div>
+      <button type="button" id="btn-close-toast" class="shrink-0 text-emerald-400 hover:text-white text-xs font-bold px-2 py-2 rounded-lg bg-slate-800 border border-slate-700 cursor-pointer" aria-label="Cerrar notificación">
+        ✕
+      </button>
     </div>
-    <button onclick="document.getElementById('toast-notification').classList.add('hidden')" class="text-emerald-400 hover:text-white text-xs font-bold px-2 py-1 rounded-lg bg-slate-800 border border-slate-700">
-      ✕
-    </button>
   </div>
 
+  <main id="main-content" tabindex="-1" class="flex-1 flex flex-col">
   <!-- ============================================================== -->
   <!-- VISTA 1: GESTIÓN DE PEDIDOS -->
   <!-- ============================================================== -->
-  <main id="view-pedidos" class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 hidden">
+  <section id="view-pedidos" tabindex="-1" aria-label="Gestión de pedidos" class="flex-1 w-full max-w-7xl mx-auto p-4 lg:p-8 hidden">
     
     <!-- Action Toolbar & Filters -->
     <div class="bg-slate-900/95 rounded-3xl p-6 border border-slate-800 shadow-xl mb-8 flex flex-col gap-5">
@@ -167,37 +180,38 @@
         
         <!-- Search Input -->
         <div class="relative">
-          <svg class="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-          <input type="text" id="input-search-orders" placeholder="Buscar cliente o pan..." class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors">
+          <label for="input-search-orders" class="visually-hidden">Buscar pedidos por cliente o producto</label>
+          <svg aria-hidden="true" class="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+          <input type="search" id="input-search-orders" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar cliente o pan..." class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors">
         </div>
 
         <!-- Filtro por Estado (Únicamente Pendientes y En producción) -->
         <div class="relative">
-          <select id="filter-status" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
+          <select id="filter-status" aria-label="Filtrar pedidos por estado" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
             <option value="ALL">📋 Todos los estados</option>
             <option value="PENDIENTE" selected>⏳ Pendientes</option>
             <option value="EN_PRODUCCION">📺 En producción</option>
           </select>
-          <div class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs">▼</div>
+          <div aria-hidden="true" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs">▼</div>
         </div>
 
         <!-- Filtro por Modalidad -->
         <div class="relative">
-          <select id="filter-delivery" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
+          <select id="filter-delivery" aria-label="Filtrar pedidos por modalidad de entrega" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
             <option value="ALL">📍 Todas las entregas</option>
             <option value="RETIRO">🏪 Retiro en local</option>
             <option value="DELIVERY">🛵 Envío / Delivery</option>
           </select>
-          <div class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs">▼</div>
+          <div aria-hidden="true" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs">▼</div>
         </div>
 
         <!-- Orden Cronológico -->
         <div class="relative">
-          <select id="filter-sort" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
+          <select id="filter-sort" aria-label="Ordenar pedidos cronológicamente" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-amber-500 appearance-none cursor-pointer">
             <option value="ASC">🕒 Más antiguos primero</option>
             <option value="DESC">🕒 Más recientes primero</option>
           </select>
-          <div class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs">▼</div>
+          <div aria-hidden="true" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs">▼</div>
         </div>
 
       </div>
@@ -206,24 +220,24 @@
       <div class="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-4">
         
         <!-- Métricas Rápidas de Pedidos -->
-        <div class="flex items-center gap-3 text-xs text-slate-400">
-          <span id="stat-total-orders" class="font-medium text-slate-300">Total: 0 pedidos</span>
-          <span>•</span>
-          <span id="stat-pending-orders" class="text-amber-400 font-semibold">0 pendientes</span>
-          <span>•</span>
-          <span id="stat-prod-orders" class="text-emerald-400 font-semibold">0 en producción</span>
-          <span>•</span>
-          <span id="stat-total-monto" class="text-emerald-400 font-bold font-mono">$0.00 total</span>
+        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-400">
+          <span id="stat-total-orders" class="font-medium text-slate-300 whitespace-nowrap">Total: 0 pedidos</span>
+          <span aria-hidden="true">•</span>
+          <span id="stat-pending-orders" class="text-amber-400 font-semibold whitespace-nowrap">0 pendientes</span>
+          <span aria-hidden="true">•</span>
+          <span id="stat-prod-orders" class="text-emerald-400 font-semibold whitespace-nowrap">0 en producción</span>
+          <span aria-hidden="true">•</span>
+          <span id="stat-total-monto" class="text-emerald-400 font-bold font-mono whitespace-nowrap">$0.00 total</span>
         </div>
 
         <!-- Botones de Acción -->
-        <div class="flex items-center gap-3">
-          <button id="btn-select-all" class="px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-all">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
+          <button type="button" id="btn-select-all" class="px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-xs font-bold transition-all">
             Seleccionar Todos los Pendientes
           </button>
 
-          <button id="btn-send-production" disabled class="flex items-center gap-2 px-6 py-2.5 rounded-xl font-black text-sm bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700 transition-all">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+          <button type="button" id="btn-send-production" disabled class="flex items-center gap-2 px-6 py-2.5 rounded-xl font-black text-sm bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700 transition-all">
+            <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
             <span>Enviar a Producción (<span id="selected-count">0</span> ítems)</span>
           </button>
         </div>
@@ -236,31 +250,31 @@
     <div id="orders-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
       <!-- Tarjetas inyectadas dinámicamente por app.js -->
     </div>
-  </main>
+  </section>
 
   <!-- ============================================================== -->
   <!-- VISTA 2: PRODUCCIÓN (MODO TV / DARK MODE ALTO CONTRASTE) -->
   <!-- ============================================================== -->
-  <main id="view-produccion" class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 flex flex-col gap-6">
+  <section id="view-produccion" tabindex="-1" aria-label="Producción TV" class="flex-1 w-full max-w-7xl mx-auto p-4 lg:p-8 flex flex-col gap-6">
     
     <!-- TV Control Bar & Segment Selector -->
     <div class="bg-slate-900/95 rounded-3xl p-4 lg:p-5 border border-slate-800 shadow-2xl flex flex-wrap items-center justify-between gap-4">
       
       <!-- 1. Grupo Selector de Masa (Navegación Primaria en Planta) -->
-      <div class="flex flex-wrap items-center gap-2">
-        <button data-dough="brioche" class="btn-dough px-5 py-2.5 rounded-xl font-black text-sm tracking-wide bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-lg shadow-amber-500/30 scale-105 transition-all">
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Seleccionar tipo de masa">
+        <button type="button" data-dough="brioche" aria-pressed="true" class="btn-dough px-5 py-2.5 rounded-xl font-black text-sm tracking-wide bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-lg shadow-amber-500/30 scale-105 transition-all">
           🟡 Masa Brioche
         </button>
-        <button data-dough="papa" class="btn-dough px-4 py-2.5 rounded-xl font-bold text-sm text-slate-300 hover:text-white bg-slate-800/90 border border-slate-700/60 transition-all">
+        <button type="button" data-dough="papa" aria-pressed="false" class="btn-dough px-4 py-2.5 rounded-xl font-bold text-sm text-slate-300 hover:text-white bg-slate-800/90 border border-slate-700/60 transition-all">
           🥔 Pan de Papa
         </button>
-        <button data-dough="dulce" class="btn-dough px-4 py-2.5 rounded-xl font-bold text-sm text-slate-300 hover:text-white bg-slate-800/90 border border-slate-700/60 transition-all">
+        <button type="button" data-dough="dulce" aria-pressed="false" class="btn-dough px-4 py-2.5 rounded-xl font-bold text-sm text-slate-300 hover:text-white bg-slate-800/90 border border-slate-700/60 transition-all">
           🍬 Pan Dulce
         </button>
-        <button data-dough="burrero" class="btn-dough px-4 py-2.5 rounded-xl font-bold text-sm text-slate-300 hover:text-white bg-slate-800/90 border border-slate-700/60 transition-all">
+        <button type="button" data-dough="burrero" aria-pressed="false" class="btn-dough px-4 py-2.5 rounded-xl font-bold text-sm text-slate-300 hover:text-white bg-slate-800/90 border border-slate-700/60 transition-all">
           🌭 Pan Burrero
         </button>
-        <button data-dough="jamon" class="btn-dough px-4 py-2.5 rounded-xl font-bold text-sm text-slate-300 hover:text-white bg-slate-800/90 border border-slate-700/60 transition-all">
+        <button type="button" data-dough="jamon" aria-pressed="false" class="btn-dough px-4 py-2.5 rounded-xl font-bold text-sm text-slate-300 hover:text-white bg-slate-800/90 border border-slate-700/60 transition-all">
           🥓 Pan de Jamón
         </button>
       </div>
@@ -269,45 +283,45 @@
       <div class="flex items-center gap-2.5 flex-wrap">
         
         <!-- Botón Ver Fórmula Panadera -->
-        <button id="btn-formula" class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs lg:text-sm bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg shadow-emerald-500/25 hover:brightness-110 transition-all">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+        <button type="button" id="btn-formula" class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs lg:text-sm bg-gradient-to-r from-emerald-500 to-teal-400 text-slate-950 shadow-lg shadow-emerald-500/25 hover:brightness-110 transition-all">
+          <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
           <span>📐 Ver Fórmula</span>
         </button>
 
         <!-- Botón Copiar Toppings para Hornero -->
-        <button id="btn-copy-hornero" title="Copiar consolidado de Toppings de Enrollados para el Hornero" class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs lg:text-sm bg-gradient-to-r from-amber-500 to-orange-400 hover:brightness-110 text-slate-950 shadow-lg shadow-amber-500/25 transition-all cursor-pointer">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+        <button type="button" id="btn-copy-hornero" title="Copiar consolidado de Toppings de Enrollados para el Hornero" aria-label="Copiar consolidado de toppings para el hornero" class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs lg:text-sm bg-gradient-to-r from-amber-500 to-orange-400 hover:brightness-110 text-slate-950 shadow-lg shadow-amber-500/25 transition-all cursor-pointer">
+          <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
           <span>📋 Copiar Toppings Hornero</span>
         </button>
 
         <!-- Botón Producción Terminada (Marcar todo en producción como Realizado) -->
-        <button id="btn-produccion-terminada" title="Marcar todos los pedidos actualmente en Producción como Realizados (Listos para Despacho)" class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs lg:text-sm bg-gradient-to-r from-cyan-500 to-blue-500 hover:brightness-110 text-white shadow-lg shadow-cyan-500/25 transition-all cursor-pointer">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
+        <button type="button" id="btn-produccion-terminada" title="Marcar todos los pedidos actualmente en Producción como Realizados (Listos para Despacho)" class="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs lg:text-sm bg-gradient-to-r from-cyan-500 to-blue-500 hover:brightness-110 text-white shadow-lg shadow-cyan-500/25 transition-all cursor-pointer">
+          <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"></path></svg>
           <span>🥖 Producción Terminada</span>
         </button>
 
         <!-- Toggle Auto Rotate (Carrusel TV) -->
-        <button id="btn-auto-rotate" title="Rotar automáticamente entre masas en TV" class="px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold transition-all flex items-center gap-1.5">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+        <button type="button" id="btn-auto-rotate" aria-pressed="false" title="Rotar automáticamente entre masas en TV" aria-label="Alternar rotación automática entre masas" class="px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-xs font-bold transition-all flex items-center gap-1.5">
+          <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
           <span class="hidden sm:inline">Carrusel TV</span>
         </button>
 
         <!-- Refresh Button -->
-        <button id="btn-refresh" title="Actualizar datos ahora" class="p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700 transition-all">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+        <button type="button" id="btn-refresh" title="Actualizar datos ahora" aria-label="Actualizar datos ahora" class="p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700 transition-all">
+          <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
         </button>
 
         <!-- Fullscreen Button -->
-        <button id="btn-fullscreen" title="Modo Pantalla Completa para TV (F11)" class="p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700 transition-all">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+        <button type="button" id="btn-fullscreen" title="Modo Pantalla Completa para TV (F11)" aria-label="Activar modo pantalla completa" class="p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-700 transition-all">
+          <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
         </button>
 
         <!-- Separador visual vertical para aislar la acción destructiva -->
-        <div class="hidden md:block w-px h-7 bg-slate-700/80 mx-1"></div>
+        <div aria-hidden="true" class="hidden md:block w-px h-7 bg-slate-700/80 mx-1"></div>
 
         <!-- Botón Vaciar Producción (Aislado y con estilo de advertencia claro) -->
-        <button id="btn-clear-production" title="Eliminar/Vaciar todo lo enviado a Producción" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/30 hover:border-red-500/50 transition-all">
-          <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+        <button type="button" id="btn-clear-production" title="Eliminar/Vaciar todo lo enviado a Producción" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/30 hover:border-red-500/50 transition-all">
+          <svg aria-hidden="true" class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
           <span>Vaciar Producción</span>
         </button>
 
@@ -435,15 +449,17 @@
             </h4>
             <span class="text-xs font-bold text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">36 un (&lt;120g) | 18 un (≥120g)</span>
           </div>
+          <div class="table-wrapper" role="region" aria-labelledby="cap-ruedas-hamburguesas" tabindex="0">
           <table class="w-full text-left">
+            <caption id="cap-ruedas-hamburguesas" class="visually-hidden">Ruedas de hamburguesas para la picadora, con gramaje, cantidad de ruedas y ajuste de unidades</caption>
             <thead>
               <tr class="text-xs uppercase font-semibold text-slate-400 border-b border-slate-800 pb-2">
-                <th class="py-2 px-4">
+                <th scope="col" class="py-2 px-4">
                   Gramaje y Unidades
                   <span class="text-[10px] text-slate-500 block font-normal normal-case mt-0.5">Control (+ / -) muestras o sobrantes</span>
                 </th>
-                <th class="py-2 px-4 text-center">CANTIDAD</th>
-                <th class="py-2 px-4 text-right">
+                <th scope="col" class="py-2 px-4 text-center">CANTIDAD</th>
+                <th scope="col" class="py-2 px-4 text-right">
                   UNIDADES (Ajuste)
                   <span class="text-[10px] text-slate-500 block font-normal normal-case mt-0.5">🟢 (+) Sobrantes &nbsp;|&nbsp; 🔴 (-) Rueda extra</span>
                 </th>
@@ -453,6 +469,7 @@
               <!-- Inyectado dinámicamente -->
             </tbody>
           </table>
+          </div>
         </div>
 
         <!-- Sub-bloque: Enrollados -->
@@ -463,15 +480,17 @@
             </h4>
             <span class="text-xs font-bold text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">36 un (&lt;120g) | 18 un (≥120g)</span>
           </div>
+          <div class="table-wrapper" role="region" aria-labelledby="cap-ruedas-enrollados" tabindex="0">
           <table class="w-full text-left">
+            <caption id="cap-ruedas-enrollados" class="visually-hidden">Ruedas de enrollados para la picadora, con gramaje, cantidad de ruedas y ajuste de unidades</caption>
             <thead>
               <tr class="text-xs uppercase font-semibold text-slate-400 border-b border-slate-800 pb-2">
-                <th class="py-2 px-4">
+                <th scope="col" class="py-2 px-4">
                   Gramaje y Unidades
                   <span class="text-[10px] text-slate-500 block font-normal normal-case mt-0.5">Control (+ / -) muestras o sobrantes</span>
                 </th>
-                <th class="py-2 px-4 text-center">CANTIDAD</th>
-                <th class="py-2 px-4 text-right">
+                <th scope="col" class="py-2 px-4 text-center">CANTIDAD</th>
+                <th scope="col" class="py-2 px-4 text-right">
                   UNIDADES (Ajuste)
                   <span class="text-[10px] text-slate-500 block font-normal normal-case mt-0.5">🟢 (+) Sobrantes &nbsp;|&nbsp; 🔴 (-) Rueda extra</span>
                 </th>
@@ -481,33 +500,35 @@
               <!-- Inyectado dinámicamente -->
             </tbody>
           </table>
+          </div>
         </div>
 
       </div>
     </div>
 
-  </main>
+  </section>
 
   <!-- ============================================================== -->
   <!-- VISTA 3: ENTREGAS Y DESPACHO -->
   <!-- ============================================================== -->
-  <main id="view-entregas" class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 hidden">
+  <section id="view-entregas" tabindex="-1" aria-label="Entregas y despacho" class="flex-1 w-full max-w-7xl mx-auto p-4 lg:p-8 hidden">
     <!-- Toolbar de Entregas -->
     <div class="bg-slate-900/95 rounded-3xl p-6 border border-slate-800 shadow-xl mb-8 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
       <div class="relative flex-1 max-w-md">
-        <svg class="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-        <input type="text" id="input-search-entregas" placeholder="Buscar cliente, teléfono o dirección..." class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors">
+        <label for="input-search-entregas" class="visually-hidden">Buscar entregas por cliente, teléfono o dirección</label>
+        <svg aria-hidden="true" class="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        <input type="search" id="input-search-entregas" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar cliente, teléfono o dirección..." class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition-colors">
       </div>
 
       <div class="flex items-center gap-3 flex-wrap">
-        <select id="filter-status-entregas" class="px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-amber-500 cursor-pointer">
+        <select id="filter-status-entregas" aria-label="Filtrar entregas por estado" class="px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-amber-500 cursor-pointer">
           <option value="ALL" selected>📋 Todos los estados</option>
           <option value="EN_PRODUCCION">📺 En producción</option>
           <option value="REALIZADO">🥖 Fabricados / Por despachar</option>
           <option value="ENTREGADO">✅ Entregados</option>
         </select>
 
-        <select id="filter-delivery-entregas" class="px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-amber-500 cursor-pointer">
+        <select id="filter-delivery-entregas" aria-label="Filtrar entregas por modalidad" class="px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-amber-500 cursor-pointer">
           <option value="ALL">📍 Todas las modalidades</option>
           <option value="RETIRO">🏪 Retiro en local</option>
           <option value="DELIVERY">🛵 Envío / Delivery</option>
@@ -520,14 +541,20 @@
     </div>
 
     <!-- Carrusel Horizontal: Pedidos 'LISTO DESPACHO' (Req 1, 2, 3) -->
-    <section id="section-carrusel-despacho" class="mb-8 hidden">
-      <div class="flex items-center justify-between gap-3 mb-3 px-1">
+    <section id="section-carrusel-despacho" aria-label="Pedidos listos para despacho" class="mb-8 hidden">
+      <div class="flex items-center justify-between gap-3 mb-3 px-1 flex-wrap">
         <div class="flex items-center gap-2.5">
-          <span class="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-cyan-500/20 text-cyan-300 text-sm border border-cyan-500/30 shadow-sm">🥖</span>
+          <span aria-hidden="true" class="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-cyan-500/20 text-cyan-300 text-sm border border-cyan-500/30 shadow-sm">🥖</span>
           <h3 class="text-sm font-black uppercase tracking-wider text-slate-200">Pedidos Listos para Despacho</h3>
           <span id="badge-count-carrusel" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-black bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">0</span>
         </div>
-        <span class="text-xs text-slate-400 hidden sm:inline font-medium">Pasa el cursor para pausar • Haz clic para ubicar en lista</span>
+        <div class="flex items-center gap-2.5">
+          <span class="text-xs text-slate-400 hidden sm:inline font-medium">Haz clic en una tarjeta para ubicarla en la lista</span>
+          <button type="button" id="btn-pausar-carrusel" aria-pressed="false" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all cursor-pointer active:scale-95">
+            <span id="icon-pausar-carrusel" aria-hidden="true">⏸</span>
+            <span id="text-pausar-carrusel">Pausar</span>
+          </button>
+        </div>
       </div>
 
       <!-- Contenedor del carrusel horizontal interactivo -->
@@ -542,12 +569,12 @@
     <div id="entregas-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
       <!-- Inyectado dinámicamente -->
     </div>
-  </main>
+  </section>
 
   <!-- ============================================================== -->
   <!-- VISTA 4: DELIVERYS & LIQUIDACIÓN DE REPARTIDORES -->
   <!-- ============================================================== -->
-  <main id="view-deliverys" class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 hidden">
+  <section id="view-deliverys" tabindex="-1" aria-label="Deliverys y liquidación" class="flex-1 w-full max-w-7xl mx-auto p-4 lg:p-8 hidden">
     
     <!-- Panel Superior: Resumen de Liquidación de Jornada (Cierre de Caja) -->
     <div class="bg-gradient-to-r from-slate-900 via-slate-900 to-slate-800/80 rounded-3xl p-6 border-2 border-purple-500/30 shadow-2xl mb-8">
@@ -569,11 +596,11 @@
 
         <!-- Botones de Acción Rápida -->
         <div class="flex items-center gap-3 flex-wrap">
-          <button id="btn-add-driver" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-purple-300 hover:text-white border border-purple-500/30 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm">
-            <span>➕</span> Agregar Repartidor
+          <button type="button" id="btn-add-driver" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-purple-300 hover:text-white border border-purple-500/30 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm">
+            <span aria-hidden="true">➕</span> Agregar Repartidor
           </button>
-          <button id="btn-toggle-settlement-panel" class="px-4 py-2 rounded-xl text-xs font-bold bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-500/50 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm">
-            <span>📊</span> Ver Tabla de Liquidación
+          <button type="button" id="btn-toggle-settlement-panel" aria-expanded="false" aria-controls="container-settlement-table" class="px-4 py-2 rounded-xl text-xs font-bold bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-500/50 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm">
+            <span aria-hidden="true">📊</span> Ver Tabla de Liquidación
           </button>
         </div>
       </div>
@@ -627,16 +654,17 @@
           </h3>
           <span class="text-xs text-slate-400 font-mono">Actualización en tiempo real</span>
         </div>
-        <div class="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/80">
+        <div class="table-wrapper overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/80" role="region" aria-labelledby="cap-liquidacion" tabindex="0">
           <table class="w-full text-left text-xs">
+            <caption id="cap-liquidacion" class="visually-hidden">Resumen de liquidación por repartidor para el cierre de turno</caption>
             <thead>
               <tr class="border-b border-slate-800 uppercase tracking-wider font-bold text-slate-400 bg-slate-900/60">
-                <th class="py-3 px-4">Repartidor</th>
-                <th class="py-3 px-3 text-center">Envíos</th>
-                <th class="py-3 px-3 text-center">Entregados</th>
-                <th class="py-3 px-4 text-right">Total a Pagar</th>
-                <th class="py-3 px-4 text-center">Estado de Liquidación</th>
-                <th class="py-3 px-4 text-right">Acción de Cierre</th>
+                <th scope="col" class="py-3 px-4">Repartidor</th>
+                <th scope="col" class="py-3 px-3 text-center">Envíos</th>
+                <th scope="col" class="py-3 px-3 text-center">Entregados</th>
+                <th scope="col" class="py-3 px-4 text-right">Total a Pagar</th>
+                <th scope="col" class="py-3 px-4 text-center">Estado de Liquidación</th>
+                <th scope="col" class="py-3 px-4 text-right">Acción de Cierre</th>
               </tr>
             </thead>
             <tbody id="table-settlement-rows">
@@ -651,17 +679,18 @@
     <!-- Toolbar de Filtros y Búsqueda para Deliverys -->
     <div class="bg-slate-900/95 rounded-3xl p-5 border border-slate-800 shadow-xl mb-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
       <div class="relative flex-1 max-w-md">
-        <svg class="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-        <input type="text" id="input-search-deliverys" placeholder="Buscar cliente, repartidor, dirección..." class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 transition-colors">
+        <label for="input-search-deliverys" class="visually-hidden">Buscar deliverys por cliente, repartidor o dirección</label>
+        <svg aria-hidden="true" class="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        <input type="search" id="input-search-deliverys" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar cliente, repartidor, dirección..." class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-purple-500 transition-colors">
       </div>
 
       <div class="flex items-center gap-3 flex-wrap">
-        <select id="filter-driver-deliverys" class="px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-purple-500 cursor-pointer">
+        <select id="filter-driver-deliverys" aria-label="Filtrar deliverys por repartidor" class="px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-purple-500 cursor-pointer">
           <option value="ALL">🛵 Todos los repartidores</option>
           <!-- Inyectado dinámicamente -->
         </select>
 
-        <select id="filter-status-deliverys" class="px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-purple-500 cursor-pointer">
+        <select id="filter-status-deliverys" aria-label="Filtrar deliverys por estado" class="px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-purple-500 cursor-pointer">
           <option value="ALL">📋 Todos los estados</option>
           <option value="POR_DESPACHAR">🔥 Por Despachar</option>
           <option value="ENTREGADO">✅ Ya Entregados</option>
@@ -680,66 +709,231 @@
       <!-- Inyectado dinámicamente -->
     </div>
 
-  </main>
+  </section>
 
-  <!-- Modal: Agregar Nuevo Repartidor -->
-  <div id="modal-add-driver" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-    <div id="modal-driver-backdrop" class="fixed inset-0 bg-black/80 backdrop-blur-sm"></div>
-    <div class="relative bg-slate-900 w-full max-w-sm rounded-3xl border-2 border-purple-500/40 shadow-2xl p-6 z-10 animate-fade-in">
-      <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-800">
-        <h3 class="text-base font-black text-white flex items-center gap-2">
-          <span>🛵</span> Agregar Repartidor
-        </h3>
-        <button id="btn-close-driver-modal" class="text-slate-400 hover:text-white text-sm">✕</button>
+  <!-- ============================================================== -->
+  <!-- VISTA 5: HISTORIAL DE PRODUCCIÓN Y AUDITORÍA                   -->
+  <!-- ============================================================== -->
+  <section id="view-historial" tabindex="-1" aria-label="Historial de Producción y Auditoría" class="hidden flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 flex flex-col gap-6">
+
+    <!-- Header y KPIs de Auditoría -->
+    <div class="bg-slate-900/95 rounded-3xl p-5 lg:p-6 border border-slate-800 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span aria-hidden="true" class="text-2xl">📜</span>
+          <h2 class="text-xl lg:text-2xl font-black text-white tracking-tight">Historial de Producción y Auditoría</h2>
+          <span id="historial-total-badge" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">0 cierres</span>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">
+          Registro de tandas cerradas: compara pedidos solicitados vs. ruedas picadas, ajustes manuales <span class="font-mono font-bold text-emerald-400">[+]</span>/<span class="font-mono font-bold text-rose-400">[-]</span> y observaciones de planta.
+        </p>
       </div>
-      <p class="text-xs text-slate-400 mb-4">Ingresa el nombre o apodo del motorizado/repartidor para registrarlo en el sistema:</p>
-      <input type="text" id="input-new-driver-name" placeholder="Ej: Yonaiber" class="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white mb-4 focus:outline-none focus:border-purple-500">
-      <div class="flex justify-end gap-3">
-        <button id="btn-cancel-driver-modal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Cancelar</button>
-        <button id="btn-save-driver-modal" class="px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/30">Guardar</button>
+
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <button type="button" id="btn-sync-pending-historial" class="hidden items-center gap-1.5 px-4 py-2.5 rounded-xl font-black text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-500/25 transition-all cursor-pointer active:scale-95">
+          <span>🔄 Sincronizar Pendientes</span>
+          <span id="historial-pending-sync-count" class="px-1.5 py-0.5 rounded-md bg-slate-950 text-amber-300 font-mono text-[11px]">0</span>
+        </button>
+
+        <button type="button" id="btn-historial-toggle-all" aria-expanded="false" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs transition-all cursor-pointer">
+          <span class="label-expand">↕️ Expandir todos</span>
+          <span class="label-collapse hidden">↕️ Colapsar todos</span>
+        </button>
       </div>
     </div>
-  </div>
+
+    <!-- Tarjetas de Resumen de Auditoría -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-lg">
+        <span class="text-[11px] uppercase font-bold tracking-wider text-slate-400 block">Tandas Registradas</span>
+        <span id="historial-kpi-lotes" class="text-2xl lg:text-3xl font-black text-white font-mono mt-1 block">0</span>
+      </div>
+      <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-lg">
+        <span class="text-[11px] uppercase font-bold tracking-wider text-slate-400 block">Masa Total Auditada</span>
+        <span id="historial-kpi-kg" class="text-2xl lg:text-3xl font-black text-amber-400 font-mono mt-1 block">0.00 Kg</span>
+      </div>
+      <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-lg">
+        <span class="text-[11px] uppercase font-bold tracking-wider text-slate-400 block">Total Panes Cerrados</span>
+        <span id="historial-kpi-unidades" class="text-2xl lg:text-3xl font-black text-emerald-400 font-mono mt-1 block">0 un</span>
+      </div>
+      <div class="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 shadow-lg">
+        <span class="text-[11px] uppercase font-bold tracking-wider text-slate-400 block">Tandas con Ajustes / Notas</span>
+        <span id="historial-kpi-ajustes" class="text-2xl lg:text-3xl font-black text-cyan-400 font-mono mt-1 block">0</span>
+      </div>
+    </div>
+
+    <!-- Toolbar de Filtros de Historial -->
+    <div class="bg-slate-900/95 rounded-3xl p-4 sm:p-5 border border-slate-800 shadow-xl flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div class="relative flex-1 max-w-md">
+        <label for="input-search-historial" class="visually-hidden">Buscar en historial por lote, producto, topping u observación</label>
+        <svg aria-hidden="true" class="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        <input type="search" id="input-search-historial" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Buscar lote, topping, producto u observación..." class="w-full pl-10 pr-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition-colors">
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <select id="filter-dough-historial" aria-label="Filtrar historial por tipo de masa" class="px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer">
+          <option value="ALL">🍞 Todas las masas</option>
+          <option value="brioche">🟡 Masa Brioche</option>
+          <option value="papa">🥔 Pan de Papa</option>
+          <option value="dulce">🍬 Pan Dulce</option>
+          <option value="burrero">🌭 Pan Burrero</option>
+          <option value="jamon">🥓 Pan de Jamón</option>
+        </select>
+
+        <select id="filter-audit-historial" aria-label="Filtrar historial por estado de auditoría" class="px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:border-cyan-500 cursor-pointer">
+          <option value="ALL">📋 Todos los cierres</option>
+          <option value="WITH_ADJUSTMENTS">⚡ Con ajustes manuales (+/-)</option>
+          <option value="WITH_NOTES">📝 Con observaciones</option>
+          <option value="PENDING_SYNC">⏳ Pendientes de sincronizar</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Lista de Acordeones de Historial -->
+    <div id="historial-list" class="historial-accordion space-y-4">
+      <!-- Inyectado dinámicamente por app.js -->
+    </div>
+
+  </section>
+  </main>
+
+  <!-- Modal: Agregar Nuevo Repartidor - Native <dialog> API -->
+  <dialog id="modal-add-driver" class="w-full max-w-sm" aria-labelledby="driver-modal-title" aria-describedby="driver-modal-desc">
+    <div id="driver-modal-desc" class="sr-only">Ingresa el nombre o apodo del motorizado/repartidor para registrarlo en el sistema</div>
+    <div class="relative bg-slate-900 w-full max-w-sm rounded-3xl border-2 border-purple-500/40 shadow-2xl p-6 animate-fade-in">
+      <div class="flex items-center justify-between mb-4 pb-2 border-b border-slate-800">
+        <h3 id="driver-modal-title" class="text-base font-black text-white flex items-center gap-2">
+          <span>🛵</span> Agregar Repartidor
+        </h3>
+        <form method="dialog">
+          <button type="button" id="btn-close-driver-modal" aria-label="Cerrar" class="text-slate-400 hover:text-white text-sm">✕</button>
+        </form>
+      </div>
+      <p class="text-xs text-slate-400 mb-4">Ingresa el nombre o apodo del motorizado/repartidor para registrarlo en el sistema:</p>
+      <label for="input-new-driver-name" class="visually-hidden">Nombre del repartidor</label>
+      <input type="text" id="input-new-driver-name" name="driver-name" autocomplete="off" placeholder="Ej: Yonaiber" class="w-full px-4 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white mb-4 focus:outline-none focus:border-purple-500" autofocus>
+      <div class="flex justify-end gap-3">
+        <button type="button" id="btn-cancel-driver-modal" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Cancelar</button>
+        <button type="button" id="btn-save-driver-modal" class="px-4 py-2 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white shadow-lg shadow-purple-600/30">Guardar</button>
+      </div>
+    </div>
+  </dialog>
 
   <!-- ============================================================== -->
-  <!-- MODAL: CONFIRMACIÓN PARA VACIAR PRODUCCIÓN -->
+  <!-- MODAL: CONFIRMACIÓN DE CIERRE / PRODUCCIÓN TERMINADA - <dialog> -->
   <!-- ============================================================== -->
-  <div id="modal-clear-confirm" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
-    <div id="modal-clear-backdrop" class="fixed inset-0 bg-black/80 backdrop-blur-sm"></div>
-    <div class="relative bg-slate-900 w-full max-w-md rounded-3xl border-2 border-red-500/40 shadow-2xl p-6 z-10 animate-fade-in">
-      <div class="w-12 h-12 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400 text-2xl mb-4">
+  <dialog id="modal-finish-production" class="w-full max-w-lg" aria-labelledby="finish-modal-title" aria-describedby="finish-modal-desc">
+    <div class="relative bg-slate-900 w-full rounded-3xl border-2 border-cyan-500/40 shadow-2xl p-6">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div aria-hidden="true" class="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-300 text-2xl shrink-0">
+            🥖
+          </div>
+          <div>
+            <h3 id="finish-modal-title" class="text-xl font-black text-white tracking-tight">Cerrar Tanda de Producción</h3>
+            <p id="finish-modal-desc" class="text-xs text-slate-400 mt-0.5">
+              Se guardará el snapshot de auditoría y los pedidos de esta masa pasarán a <strong class="text-emerald-400">REALIZADO</strong>.
+            </p>
+          </div>
+        </div>
+        <button type="button" id="btn-close-finish-x" aria-label="Cerrar ventana" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-sm font-bold transition-colors cursor-pointer">
+          ✕
+        </button>
+      </div>
+
+      <!-- Resumen del Lote a Cerrar -->
+      <div class="mt-4 bg-slate-950/90 rounded-2xl p-4 border border-slate-800 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span id="finish-dough-name" class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
+            Masa Brioche Especial
+          </span>
+          <span id="finish-orders-summary" class="text-xs text-slate-400 font-semibold">
+            0 ítems • 0 cliente(s)
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5 text-center">
+          <div class="bg-slate-900 rounded-xl p-2.5 border border-slate-800">
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Masa Total</span>
+            <span id="finish-total-kg" class="text-lg font-black text-amber-400 font-mono">0.00 Kg</span>
+          </div>
+          <div class="bg-slate-900 rounded-xl p-2.5 border border-slate-800">
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Unidades</span>
+            <span id="finish-total-un" class="text-lg font-black text-white font-mono">0 un</span>
+          </div>
+          <div class="bg-slate-900 rounded-xl p-2.5 border border-slate-800">
+            <span class="text-[10px] uppercase font-bold text-slate-400 block">Paquetes</span>
+            <span id="finish-total-pq" class="text-lg font-black text-emerald-400 font-mono">0 pq</span>
+          </div>
+        </div>
+
+        <div id="finish-adjustments-banner" class="hidden text-xs px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 flex items-center gap-2">
+          <span aria-hidden="true">⚡</span>
+          <span id="finish-adjustments-text">Se detectaron ajustes manuales en esta tanda.</span>
+        </div>
+      </div>
+
+      <!-- Campo de Observaciones -->
+      <div class="mt-4">
+        <label for="input-finish-observaciones" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+          Observaciones / Novedades de Planta <span class="text-slate-500 font-normal normal-case">(opcional)</span>
+        </label>
+        <textarea id="input-finish-observaciones" rows="3" maxlength="500" placeholder="Ej: Sobraron 4 panes de 90g para muestras, faltó ajonjolí negro en 2 paquetes, merma por horno..." class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 resize-none transition-colors"></textarea>
+        <p class="text-[11px] text-slate-500 mt-1">
+          💾 Se guarda respaldo inmediato en este dispositivo antes de sincronizar con Google Sheets (<code class="text-cyan-400">Historial_Produccion</code>).
+        </p>
+      </div>
+
+      <div class="mt-5 flex items-center justify-end gap-3">
+        <button type="button" id="btn-cancel-finish" class="px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 text-sm font-bold hover:bg-slate-700 transition-all cursor-pointer">
+          Cancelar
+        </button>
+        <button type="button" id="btn-confirm-finish" class="px-5 py-2.5 rounded-xl font-black text-sm bg-gradient-to-r from-cyan-500 to-blue-500 hover:brightness-110 text-white shadow-lg shadow-cyan-500/30 transition-all cursor-pointer active:scale-95">
+          ✅ Confirmar y Guardar Cierre
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ============================================================== -->
+  <!-- MODAL: CONFIRMACIÓN PARA VACIAR PRODUCCIÓN - Native <dialog>   -->
+  <!-- ============================================================== -->
+  <dialog id="modal-clear-confirm" class="w-full max-w-md" aria-labelledby="clear-modal-title" aria-describedby="clear-modal-desc">
+    <div class="relative bg-slate-900 w-full rounded-3xl border-2 border-red-500/40 shadow-2xl p-6">
+      <div aria-hidden="true" class="w-12 h-12 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400 text-2xl mb-4">
         ⚠️
       </div>
-      <h3 class="text-xl font-black text-white tracking-tight">¿Vaciar pantalla de Producción?</h3>
-      <p class="text-sm text-slate-400 mt-2">
+      <h3 id="clear-modal-title" class="text-xl font-black text-white tracking-tight">¿Vaciar pantalla de Producción?</h3>
+      <p id="clear-modal-desc" class="text-sm text-slate-400 mt-2">
         Se retirarán de la pantalla de producción <strong id="clear-orders-count" class="text-white">0 pedidos</strong> (<span id="clear-orders-kg" class="text-amber-400">0.00 kg</span> de masa).
       </p>
       <p class="text-xs text-slate-500 mt-2 bg-slate-950 p-3 rounded-xl border border-slate-800">
         ℹ️ Estos pedidos volverán al estado <strong>Pendientes</strong> en la pestaña de Pedidos y se sincronizará con Google Sheets para que no se pierdan.
       </p>
       <div class="mt-6 flex items-center justify-end gap-3">
-        <button id="btn-cancel-clear" class="px-5 py-2.5 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 text-sm font-bold hover:bg-slate-700 transition-all">
+        <button type="button" id="btn-cancel-clear" class="px-5 py-2.5 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 text-sm font-bold hover:bg-slate-700 transition-all">
           Cancelar
         </button>
-        <button id="btn-confirm-clear" class="px-5 py-2.5 rounded-xl font-black text-sm bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-600/30 transition-all">
+        <button type="button" id="btn-confirm-clear" class="px-5 py-2.5 rounded-xl font-black text-sm bg-red-600 hover:bg-red-500 text-white shadow-lg shadow-red-600/30 transition-all">
           Sí, Vaciar Producción
         </button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- ============================================================== -->
-  <!-- MODAL: CONSOLIDADO POR PRODUCTOS Y TOPPINGS (100vw x 100vh)      -->
+  <!-- MODAL: CONSOLIDADO POR PRODUCTOS Y TOPPINGS - Native <dialog> API -->
   <!-- ============================================================== -->
-  <div id="modal-toppings-consolidado" class="fixed inset-0 z-50 w-screen h-screen bg-slate-950/95 backdrop-blur-md flex flex-col hidden overflow-hidden">
+  <dialog id="modal-toppings-consolidado" class="w-full max-w-screen-xl max-h-screen" aria-labelledby="toppings-modal-title" aria-describedby="toppings-modal-desc">
+    <div id="toppings-modal-desc" class="sr-only">Vista operativa de alta densidad para mesa de armado y colocación de toppings en planta</div>
     <!-- Header del Modal Compacto (48px - 56px de alto) (Req 2.A) -->
     <div class="px-4 py-2 bg-slate-900 border-b border-slate-800 flex items-center justify-between shrink-0 gap-3 flex-wrap min-h-[50px]">
       <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center justify-center text-lg font-bold shadow-inner">
+        <div class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center justify-center text-lg font-bold shadow-inner" aria-hidden="true">
           🥯
         </div>
         <div>
-          <h2 class="text-sm sm:text-base font-black text-white tracking-tight flex items-center gap-2 flex-wrap">
+          <h2 id="toppings-modal-title" class="text-sm sm:text-base font-black text-white tracking-tight flex items-center gap-2 flex-wrap">
             <span>Consolidado por Productos y Toppings</span>
             <span id="modal-toppings-dough-badge" class="px-2 py-0.2 rounded-full text-[10px] font-black uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
               Masa Brioche
@@ -766,15 +960,17 @@
         </button>
 
         <!-- Botón Cerrar Modal -->
-        <button id="btn-close-toppings-modal" type="button" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 font-bold text-xs transition-all cursor-pointer shadow-sm active:scale-95">
-          <span>✕ Cerrar</span>
-          <span class="text-[10px] text-slate-400 font-mono hidden sm:inline">(Esc)</span>
-        </button>
+        <form method="dialog">
+          <button id="btn-close-toppings-modal" type="button" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 font-bold text-xs transition-all cursor-pointer shadow-sm active:scale-95">
+            <span>✕ Cerrar</span>
+            <span class="text-[10px] text-slate-400 font-mono hidden sm:inline">(Esc)</span>
+          </button>
+        </form>
       </div>
     </div>
 
     <!-- Contenido Principal: Grid de Alta Densidad por Tipo de Pan/Producto (Req 2.A & 2.B) -->
-    <div class="flex-1 overflow-y-auto p-2.5 sm:p-3 bg-slate-950/70">
+    <div id="modal-toppings-scroll-body" class="modal-scroll-body flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3 bg-slate-950/70">
       <div id="modal-products-grid">
         <!-- Inyectado dinámicamente por app.js -->
       </div>
@@ -785,12 +981,13 @@
       <span>🍞 Vista operativa de alta densidad para mesa de armado y colocación de toppings en planta</span>
       <span class="font-mono text-slate-500">SUGAR • PLANTA</span>
     </div>
-  </div>
+  </dialog>
 
   <!-- ============================================================== -->
-  <!-- MODAL: FÓRMULA PANADERA (PANTALLA COMPLETA 100vw x 100vh)       -->
+  <!-- MODAL: FÓRMULA PANADERA - Native <dialog> API              -->
   <!-- ============================================================== -->
-  <div id="formula-modal" class="fixed inset-0 z-50 w-screen h-screen bg-slate-950/95 backdrop-blur-md flex flex-col hidden overflow-hidden">
+  <dialog id="formula-modal" class="w-full max-w-screen-xl max-h-screen" aria-labelledby="modal-dough-title" aria-describedby="modal-desc">
+    <div id="modal-desc" class="sr-only">Pesaje exacto escalado dinámicamente a la masa de los pedidos en producción</div>
     
     <!-- Modal Header -->
     <div class="px-5 py-4 bg-slate-900 border-b border-slate-800 flex items-center justify-between shrink-0 gap-4 flex-wrap">
@@ -805,13 +1002,15 @@
       </div>
       
       <div class="flex items-center gap-2.5">
-        <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 transition-all cursor-pointer shadow-sm active:scale-95">
+        <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs border border-slate-700 transition-all cursor-pointer shadow-sm active:scale-95">
           🖨️ Imprimir / Guardar
         </button>
-        <button id="btn-close-modal" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 font-bold text-sm transition-all cursor-pointer shadow-sm active:scale-95">
-          <span>✕ Cerrar</span>
-          <span class="text-xs text-slate-400 font-mono hidden sm:inline">(Esc)</span>
-        </button>
+        <form method="dialog">
+          <button id="btn-close-modal" type="button" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700 font-bold text-sm transition-all cursor-pointer shadow-sm active:scale-95">
+            <span>✕ Cerrar</span>
+            <span class="text-xs text-slate-400 font-mono hidden sm:inline">(Esc)</span>
+          </button>
+        </form>
       </div>
     </div>
 
@@ -854,19 +1053,22 @@
             <span>Ingredientes &amp; Porcentajes Panaderos</span>
             <span class="text-slate-400 font-normal">Pesos escalados</span>
           </h4>
-          <table class="w-full text-left text-sm">
-            <thead>
-              <tr class="text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-2">
-                <th class="pb-2.5 px-3">Ingrediente</th>
-                <th class="pb-2.5 px-3 text-center">% Panadero</th>
-                <th class="pb-2.5 px-3 text-right">Gramos (g)</th>
-                <th class="pb-2.5 px-3 text-right">Kilos (kg)</th>
-              </tr>
-            </thead>
-            <tbody id="formula-table-body" class="divide-y divide-slate-800/60">
-              <!-- Inyectado por app.js -->
-            </tbody>
-          </table>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left caption-bottom text-sm">
+              <caption class="caption-top text-slate-400 font-medium mb-2">Ingredientes y porcentajes</caption>
+              <thead>
+                <tr class="text-bold uppercase tracking-wider text-slate-400 border-b border-slate-800 pb-2">
+                  <th class="pb-2.5 px-3" scope="col">Ingrediente</th>
+                  <th class="pb-2.5 px-3 text-center" scope="col">% Panadero</th>
+                  <th class="pb-2.5 px-3 text-right" scope="col">Gramos (g)</th>
+                  <th class="pb-2.5 px-3 text-right" scope="col">Kilos (kg)</th>
+                </tr>
+              </thead>
+              <tbody id="formula-table-body" class="divide-y divide-slate-800/60">
+                <!-- Inyectado por app.js -->
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <!-- Parámetros Técnicos y Notas de Amasado -->
@@ -918,7 +1120,7 @@
       </div>
     </div>
 
-  </div>
+  </dialog>
 
   <script src="./catalogo.js"></script>
   <script src="./app.js"></script>

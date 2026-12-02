@@ -8,9 +8,21 @@
 
 const SHEET_NAME = "Productos";
 const STATUS_COL_INDEX = 12; // Columna L (Estado del pedido: PENDIENTE, EN_PRODUCCION, etc.)
+const HISTORIAL_SHEET_NAME = "Historial_Produccion";
+const HISTORIAL_TZ = "America/Caracas";
+const HISTORIAL_HEADERS = [
+  "ID_Lote",
+  "Fecha_Hora",
+  "Tipo_Masa",
+  "Masa_Total_Kg",
+  "Total_Unidades",
+  "Total_Paquetes",
+  "Detalle_JSON",
+  "Observaciones"
+];
 
 // ==============================================================
-// 1. ENDPOINT GET (Lectura de pedidos para la App de Producción/TV)
+// 1. ENDPOINT GET (Lectura de pedidos e historial para la App de Producción/TV)
 // ==============================================================
 function doGet(e) {
   try {
@@ -20,6 +32,13 @@ function doGet(e) {
     if (action === "getOrders") {
       var orders = getOrdersFromSheet();
       return ContentService.createTextOutput(JSON.stringify({ success: true, orders: orders }))
+                           .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // Lectura del historial de cierres de producción
+    if (action === "getProductionHistory") {
+      var history = getProductionHistoryFromSheet();
+      return ContentService.createTextOutput(JSON.stringify({ success: true, history: history }))
                            .setMimeType(ContentService.MimeType.JSON);
     }
 
@@ -85,6 +104,28 @@ function doPost(e) {
     try {
       var updatedCount = updateDeliveryInfoInSheet(rowIndices, repartidor, costo, liquidado);
       return ContentService.createTextOutput(JSON.stringify({ success: true, updatedCount: updatedCount }))
+                           .setMimeType(ContentService.MimeType.JSON);
+    } catch (err) {
+      return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.toString() }))
+                           .setMimeType(ContentService.MimeType.JSON);
+    }
+  }
+
+  // --- CASO A3: Guardar snapshot de cierre de producción en Historial_Produccion ---
+  if ((payload && payload.action === "saveProductionHistory") || (e && e.parameter && e.parameter.action === "saveProductionHistory")) {
+    try {
+      var historyPayload = payload || {
+        idLote: e.parameter.idLote || "",
+        fechaHora: e.parameter.fechaHora || "",
+        tipoMasa: e.parameter.tipoMasa || "",
+        masaTotalKg: e.parameter.masaTotalKg || 0,
+        totalUnidades: e.parameter.totalUnidades || 0,
+        totalPaquetes: e.parameter.totalPaquetes || 0,
+        detalle: e.parameter.detalle || "{}",
+        observaciones: e.parameter.observaciones || ""
+      };
+      var saved = saveProductionHistoryToSheet(historyPayload);
+      return ContentService.createTextOutput(JSON.stringify(saved))
                            .setMimeType(ContentService.MimeType.JSON);
     } catch (err) {
       return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.toString() }))
@@ -375,4 +416,167 @@ function formatCellDate(cellVal) {
     return Utilities.formatDate(cellVal, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
   }
   return String(cellVal).trim();
+}
+
+// ==============================================================
+// 5. HISTORIAL DE PRODUCCIÓN Y AUDITORÍA (Historial_Produccion)
+// ==============================================================
+function getOrCreateHistorialSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(HISTORIAL_SHEET_NAME);
+
+  if (!sheet) {
+    sheet = ss.insertSheet(HISTORIAL_SHEET_NAME);
+  }
+
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, HISTORIAL_HEADERS.length).setValues([HISTORIAL_HEADERS]);
+    sheet.getRange(1, 1, 1, HISTORIAL_HEADERS.length).setFontWeight("bold");
+    sheet.setFrozenRows(1);
+  } else {
+    // Validar encabezados mínimos si la hoja fue creada manualmente
+    var firstRow = sheet.getRange(1, 1, 1, HISTORIAL_HEADERS.length).getValues()[0];
+    var firstCell = String(firstRow[0] || "").trim().toLowerCase();
+    if (firstCell !== "id_lote") {
+      sheet.insertRowBefore(1);
+      sheet.getRange(1, 1, 1, HISTORIAL_HEADERS.length).setValues([HISTORIAL_HEADERS]);
+      sheet.getRange(1, 1, 1, HISTORIAL_HEADERS.length).setFontWeight("bold");
+      sheet.setFrozenRows(1);
+    }
+  }
+
+  return sheet;
+}
+
+function saveProductionHistoryToSheet(data) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    throw new Error("No se pudo obtener bloqueo para escribir en " + HISTORIAL_SHEET_NAME);
+  }
+
+  try {
+    var sheet = getOrCreateHistorialSheet();
+    var now = new Date();
+
+    var fechaHora = (data && data.fechaHora)
+      ? String(data.fechaHora).trim()
+      : Utilities.formatDate(now, HISTORIAL_TZ, "dd/MM/yyyy HH:mm:ss");
+
+    var idLote = (data && data.idLote)
+      ? String(data.idLote).trim()
+      : "PROD-" + Utilities.formatDate(now, HISTORIAL_TZ, "yyyyMMdd-HHmm");
+
+    // Evitar duplicados si el cliente reintenta un mismo ID_Lote tras un timeout de red
+    var lastRow = sheet.getLastRow();
+    if (lastRow > 1) {
+      var existingIds = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+      for (var i = 0; i < existingIds.length; i++) {
+        if (String(existingIds[i][0] || "").trim() === idLote) {
+          return {
+            success: true,
+            duplicate: true,
+            idLote: idLote,
+            fechaHora: fechaHora,
+            rowNumber: i + 2
+          };
+        }
+      }
+    }
+
+    var tipoMasa = String((data && data.tipoMasa) || "Masa Brioche Especial").trim();
+    var masaTotalKg = parseFloat(data && data.masaTotalKg);
+    if (isNaN(masaTotalKg)) masaTotalKg = 0;
+    masaTotalKg = Math.round(masaTotalKg * 100) / 100;
+
+    var totalUnidades = parseInt(data && data.totalUnidades, 10);
+    if (isNaN(totalUnidades)) totalUnidades = 0;
+
+    var totalPaquetes = parseInt(data && data.totalPaquetes, 10);
+    if (isNaN(totalPaquetes)) totalPaquetes = 0;
+
+    var detalleRaw = (data && typeof data.detalle !== "undefined")
+      ? data.detalle
+      : (data && typeof data.detalleJson !== "undefined" ? data.detalleJson : {});
+    var detalleJson = (typeof detalleRaw === "string")
+      ? detalleRaw
+      : JSON.stringify(detalleRaw || {});
+
+    var observaciones = String((data && data.observaciones) || "").trim();
+    if (!observaciones) {
+      observaciones = "Sin novedades";
+    }
+
+    var newRow = [
+      idLote,
+      fechaHora,
+      tipoMasa,
+      masaTotalKg,
+      totalUnidades,
+      totalPaquetes,
+      detalleJson,
+      observaciones
+    ];
+
+    sheet.appendRow(newRow);
+    SpreadsheetApp.flush();
+
+    return {
+      success: true,
+      duplicate: false,
+      idLote: idLote,
+      fechaHora: fechaHora,
+      rowNumber: sheet.getLastRow()
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function getProductionHistoryFromSheet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(HISTORIAL_SHEET_NAME);
+
+  if (!sheet || sheet.getLastRow() <= 1) {
+    return [];
+  }
+
+  var lastRow = sheet.getLastRow();
+  var values = sheet.getRange(2, 1, lastRow - 1, HISTORIAL_HEADERS.length).getValues();
+  var records = [];
+
+  for (var i = 0; i < values.length; i++) {
+    var row = values[i];
+    var idLote = String(row[0] || "").trim();
+    if (!idLote) continue;
+
+    var fechaHora = row[1] instanceof Date
+      ? Utilities.formatDate(row[1], HISTORIAL_TZ, "dd/MM/yyyy HH:mm:ss")
+      : String(row[1] || "").trim();
+
+    var detalleObj = {};
+    var detalleStr = String(row[6] || "").trim();
+    if (detalleStr) {
+      try {
+        detalleObj = JSON.parse(detalleStr);
+      } catch (ignore) {
+        detalleObj = { raw: detalleStr };
+      }
+    }
+
+    records.push({
+      idLote: idLote,
+      fechaHora: fechaHora,
+      tipoMasa: String(row[2] || "").trim(),
+      masaTotalKg: parseFloat(row[3]) || 0,
+      totalUnidades: parseInt(row[4], 10) || 0,
+      totalPaquetes: parseInt(row[5], 10) || 0,
+      detalle: detalleObj,
+      observaciones: String(row[7] || "Sin novedades").trim() || "Sin novedades",
+      synced: true
+    });
+  }
+
+  // Más reciente primero
+  records.reverse();
+  return records;
 }
