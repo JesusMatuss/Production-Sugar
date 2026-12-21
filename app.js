@@ -65,17 +65,18 @@ const FORMULAS_BASE = {
     nombre: 'Pan de Papa Artesanal',
     baseHarina: 45000,
     ingredientes: [
-      { nombre: 'Harina de Trigo', base: 45000, porcentaje: 100 },
-      { nombre: 'Agua', base: 13322, porcentaje: 29.60 },
+      { nombre: 'Harina', base: 45000, porcentaje: 100 },
+      { nombre: 'Agua', base: 18800, porcentaje: 41.78 },
+      { nombre: 'Sal', base: 720, porcentaje: 1.60 },
       { nombre: 'Azúcar', base: 5868, porcentaje: 13.04 },
-      { nombre: 'Puré de Papa', base: 5150, porcentaje: 11.44 },
-      { nombre: 'Manteca', base: 3185, porcentaje: 7.08 },
-      { nombre: 'Huevos', base: 1600, porcentaje: 3.56 },
-      { nombre: 'Levadura Fresca', base: 750, porcentaje: 1.67 },
-      { nombre: 'Sal', base: 680, porcentaje: 1.51 },
+      { nombre: 'Papa', base: 5150, porcentaje: 11.44 },
+      { nombre: 'Huevos', base: 2200, porcentaje: 4.89 },
+      { nombre: 'Manteca (palma 99%)', base: 3185, porcentaje: 7.08 },
+      { nombre: 'Propionato', base: 135, porcentaje: 0.30 },
       { nombre: 'Esencia', base: 600, porcentaje: 1.33 },
-      { nombre: 'Propinato de Calcio', base: 80, porcentaje: 0.18 },
-      { nombre: 'Colorante Natural', base: 15, porcentaje: 0.03 }
+      { nombre: 'Levadura', base: 765, porcentaje: 1.70 },
+      { nombre: 'Colorante', base: 15, porcentaje: 0.03 },
+      { nombre: 'Mejorador / emulsionante', base: null, porcentaje: null }
     ]
   },
   dulce: {
@@ -117,9 +118,12 @@ const FORMULAS_BASE = {
   }
 };
 
-// Calcular masa total base de cada receta
+// Calcular masa total base de cada receta (sin aditivos definidos según ficha)
 Object.keys(FORMULAS_BASE).forEach(key => {
-  FORMULAS_BASE[key].masaTotalBase = FORMULAS_BASE[key].ingredientes.reduce((sum, item) => sum + item.base, 0);
+  FORMULAS_BASE[key].masaTotalBase = FORMULAS_BASE[key].ingredientes.reduce(
+    (sum, item) => sum + (Number.isFinite(item.base) ? item.base : 0),
+    0
+  );
 });
 
 // Configuración de subgrupos de productos y molde en planta
@@ -3524,6 +3528,15 @@ function openFormulaModal() {
   const tbody = document.getElementById('formula-table-body');
   if (tbody) {
     tbody.innerHTML = meta.ingredientes.map(ing => {
+      if (!Number.isFinite(ing.base) || !Number.isFinite(ing.porcentaje)) {
+        return `
+        <tr class="border-b border-slate-800 text-base hover:bg-slate-800/40">
+          <td class="py-3.5 px-4 font-bold text-slate-200">${ing.nombre}</td>
+          <td class="py-3.5 px-4 text-center font-mono text-amber-400 font-semibold">(según ficha)</td>
+          <td colspan="2" class="py-3.5 px-4 text-right font-mono font-bold text-amber-300">(según ficha)</td>
+        </tr>`;
+      }
+
       const gramosEscalados = ing.base * scaleFactor;
       const kgEscalados = (gramosEscalados / 1000).toFixed(3);
 
