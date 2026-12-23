@@ -871,6 +871,24 @@
           <span aria-hidden="true">⚡</span>
           <span id="finish-adjustments-text">Se detectaron ajustes manuales en esta tanda.</span>
         </div>
+
+        <!-- Detalle de pedidos y productos incluidos en el cierre -->
+        <div class="mt-3 bg-slate-900/70 rounded-2xl border border-slate-800 p-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-[11px] font-black uppercase tracking-wider text-slate-300">📦 Pedidos que se cerrarán</span>
+            <span id="finish-included-count" class="text-[11px] text-slate-400 font-mono"></span>
+          </div>
+          <details class="mt-1.5">
+            <summary class="cursor-pointer text-xs font-bold text-cyan-300 select-none py-1">Ver detalle de productos y clientes incluidos</summary>
+            <div id="finish-included-list" class="mt-2 max-h-44 overflow-y-auto space-y-2 text-xs pr-1"></div>
+          </details>
+        </div>
+
+        <!-- Alerta: ítems de estos mismos pedidos que NO entran en esta tanda -->
+        <div id="finish-excluded-warning" class="hidden mt-3 text-xs px-3 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-200">
+          <p class="font-black uppercase tracking-wider text-[11px] mb-1">⚠️ Ítems de estos pedidos que NO se cerrarán</p>
+          <ul id="finish-excluded-list" class="space-y-1"></ul>
+        </div>
       </div>
 
       <!-- Campo de Observaciones -->

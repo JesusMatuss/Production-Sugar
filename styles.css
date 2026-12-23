@@ -2330,6 +2330,17 @@ html:not(.dark) #view-historial .text-rose-400 {
   color: #BE123C !important;
 }
 
+html:not(.dark) #view-historial .historial-fuera-tanda {
+  background-color: #FEF2F2 !important;
+  border-color: #FCA5A5 !important;
+  color: #991B1B !important;
+}
+html:not(.dark) #view-historial .historial-fuera-tanda .text-rose-100,
+html:not(.dark) #view-historial .historial-fuera-tanda .text-rose-300,
+html:not(.dark) #view-historial .historial-fuera-tanda strong {
+  color: #991B1B !important;
+}
+
 html:not(.dark) #view-historial .text-purple-300 {
   color: #6B21A8 !important;
 }
@@ -2453,6 +2464,58 @@ html:not(.dark) #modal-finish-production textarea {
   background-color: #FAF7F2 !important;
   border-color: #E3D8C6 !important;
   color: #2B1E16 !important;
+}
+
+/* Detalle de pedidos incluidos + alerta de ítems excluidos (modo claro) */
+html:not(.dark) #modal-finish-production .bg-slate-900\/70 {
+  background-color: #FAF7F2 !important;
+  border-color: #E3D8C6 !important;
+}
+html:not(.dark) #modal-finish-production #finish-included-count {
+  color: var(--text-secondary) !important;
+}
+html:not(.dark) #modal-finish-production #finish-included-list .text-slate-200,
+html:not(.dark) #modal-finish-production #finish-included-list .text-slate-300,
+html:not(.dark) #modal-finish-production #finish-included-list strong {
+  color: var(--text-main) !important;
+}
+html:not(.dark) #modal-finish-production #finish-included-list ul,
+html:not(.dark) #modal-finish-production #finish-included-list .text-slate-400,
+html:not(.dark) #modal-finish-production #finish-included-list .text-slate-500 {
+  color: var(--text-secondary) !important;
+}
+html:not(.dark) #modal-finish-production #finish-excluded-warning {
+  background-color: #FEF2F2 !important;
+  border-color: #FCA5A5 !important;
+  color: #991B1B !important;
+}
+html:not(.dark) #modal-finish-production #finish-excluded-warning p,
+html:not(.dark) #modal-finish-production #finish-excluded-list,
+html:not(.dark) #modal-finish-production #finish-excluded-list strong {
+  color: #991B1B !important;
+}
+
+/* Badges de estado y avisos de pedidos incompletos en Entregas (modo claro) */
+html:not(.dark) .entrega-status-pending,
+html:not(.dark) .entrega-pending-note {
+  background-color: #FEF2F2 !important;
+  color: #991B1B !important;
+  border-color: #FCA5A5 !important;
+}
+html:not(.dark) .entrega-status-parcial {
+  background-color: #DBEAFE !important;
+  color: #1E40AF !important;
+  border-color: #93C5FD !important;
+}
+html:not(.dark) .entrega-item-state-pending {
+  background-color: #FEF3C7 !important;
+  color: #92400E !important;
+  border-color: #F59E0B !important;
+}
+html:not(.dark) .entrega-item-state-prod {
+  background-color: #DBEAFE !important;
+  color: #1E40AF !important;
+  border-color: #93C5FD !important;
 }
 
 /* --------------------------------------------------------------- */

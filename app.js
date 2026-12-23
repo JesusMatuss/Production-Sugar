@@ -1501,6 +1501,8 @@ function toggleAutoRotate() {
     document.body.classList.add('tv-kiosk-mode');
     const order = ['brioche', 'papa', 'dulce', 'burrero', 'jamon'];
     state.autoRotateInterval = setInterval(() => {
+      // No rotar de masa mientras haya un diálogo abierto (p. ej. cierre de tanda)
+      if (document.querySelector('dialog[open]')) return;
       const idx = order.indexOf(state.activeDough);
       const nextDough = order[(idx + 1) % order.length];
       setDough(nextDough);
@@ -1861,7 +1863,9 @@ function renderPedidos() {
   // Botón para seleccionar únicamente los ítems de esta tarjeta
   container.querySelectorAll('.btn-select-client-items').forEach(btn => {
     btn.addEventListener('click', (e) => {
-      const cardKey = decodeURIComponent(e.target.dataset.cardKey);
+      e.stopPropagation();
+      // currentTarget (no target): el clic suele caer sobre el <span> interno del botón
+      const cardKey = decodeURIComponent(e.currentTarget.dataset.cardKey || '');
       if (groups[cardKey]) {
         groups[cardKey].items.forEach(item => {
           if (normalizarEstado(item.estado) === 'PENDIENTE') {
@@ -3594,14 +3598,26 @@ function renderEntregas() {
   const countEl = document.getElementById('stat-entregas-count');
   if (!container) return;
 
-  // 1. Considerar pedidos que pasaron a producción, ya están realizados o entregados
-  const eligibleOrders = state.orders.filter(o => o.estado === 'EN_PRODUCCION' || o.estado === 'REALIZADO' || o.estado === 'ENTREGADO');
+  // 1. Pedidos que ya entraron al flujo de producción/despacho.
+  //    Importante: se incluyen TODOS los ítems del pedido (también los que siguen PENDIENTES)
+  //    para que un pedido incompleto nunca se muestre como "LISTO / REALIZADO" completo.
+  const stOf = (o) => normalizarEstado(o.estado);
+  const isReadyState = (s) => s === 'REALIZADO' || s === 'ENTREGADO';
+
+  const groupHasFlowItems = new Set();
+  state.orders.forEach(o => {
+    const st = stOf(o);
+    if (st === 'EN_PRODUCCION' || isReadyState(st)) {
+      groupHasFlowItems.add(getOrderGroupKey(o));
+    }
+  });
+  const eligibleOrders = state.orders.filter(o => groupHasFlowItems.has(getOrderGroupKey(o)));
 
   // Contabilizar pedidos por grupo completo (Cliente + Fecha) para los badges y selectores
   const allGroups = {};
   eligibleOrders.forEach(o => {
     const rawFecha = o.fecha1 || o.fecha2 || 'SinFecha';
-    const key = `${o.cliente}___${rawFecha}`;
+    const key = getOrderGroupKey(o);
     if (!allGroups[key]) {
       const dateParts = formatFriendlyDateParts(rawFecha);
       allGroups[key] = {
@@ -3620,24 +3636,31 @@ function renderEntregas() {
     allGroups[key].totalMonto += getItemMonto(o);
   });
 
+  const groupState = (g) => {
+    const sts = g.items.map(stOf);
+    const allDelivered = sts.every(s => s === 'ENTREGADO');
+    const allReady = sts.every(isReadyState);
+    const pendingCount = sts.filter(s => s === 'PENDIENTE').length;
+    const enProdCount = sts.filter(s => s === 'EN_PRODUCCION').length;
+    return { sts, allDelivered, allReady, pendingCount, enProdCount };
+  };
+
   let countEnProd = 0;
+  let countPendientes = 0;
   let countRealizados = 0;
   let countEntregados = 0;
   Object.values(allGroups).forEach(g => {
-    if (g.items.every(i => i.estado === 'ENTREGADO')) {
-      countEntregados++;
-    } else if (g.items.every(i => i.estado === 'REALIZADO' || i.estado === 'ENTREGADO')) {
-      countRealizados++;
-    } else {
-      countEnProd++;
-    }
+    const gs = groupState(g);
+    if (gs.allDelivered) countEntregados++;
+    else if (gs.allReady) countRealizados++;
+    else if (gs.pendingCount > 0) countPendientes++;
+    else countEnProd++;
   });
 
-  // Extraer grupos listos para despacho (Fabricados pero no entregados aún) para el carrusel
+  // Extraer grupos listos para despacho (TODOS sus ítems fabricados y ninguno pendiente)
   const listoDespachoGroups = Object.values(allGroups).filter(g => {
-    const isAllDelivered = g.items.every(i => i.estado === 'ENTREGADO');
-    const isRealizado = g.items.every(i => i.estado === 'REALIZADO' || i.estado === 'ENTREGADO');
-    return isRealizado && !isAllDelivered;
+    const gs = groupState(g);
+    return gs.allReady && !gs.allDelivered;
   });
 
   // Renderizar Carrusel Horizontal de Pedidos 'LISTO DESPACHO' (Req 1, 2, 3)
@@ -3648,65 +3671,42 @@ function renderEntregas() {
   const optProd = document.querySelector('#filter-status-entregas option[value="EN_PRODUCCION"]');
   const optReal = document.querySelector('#filter-status-entregas option[value="REALIZADO"]');
   const optEnt = document.querySelector('#filter-status-entregas option[value="ENTREGADO"]');
-  if (optAll) optAll.textContent = `📋 Todos los estados (${countEnProd + countRealizados + countEntregados})`;
-  if (optProd) optProd.textContent = `📺 En producción (${countEnProd})`;
+  const totalGroups = countEnProd + countPendientes + countRealizados + countEntregados;
+  if (optAll) optAll.textContent = `📋 Todos los estados (${totalGroups})`;
+  if (optProd) optProd.textContent = `📺 En producción (${countEnProd + countPendientes})`;
   if (optReal) optReal.textContent = `🥖 Fabricados / Por despachar (${countRealizados})`;
   if (optEnt) optEnt.textContent = `✅ Entregados (${countEntregados})`;
 
   if (countEl) {
-    countEl.textContent = `${countEnProd} en producción • ${countRealizados} fabricados • ${countEntregados} entregados`;
+    countEl.textContent = `${countEnProd} en producción${countPendientes ? ` • ${countPendientes} con pendientes` : ''} • ${countRealizados} fabricados • ${countEntregados} entregados`;
   }
 
-  // 2. Filtrar según controles del usuario (Únicamente los 3 estados operativos - Req 2.2)
-  const filtered = eligibleOrders.filter(o => {
-    // Filtro de Estado
-    if (state.filterStatusEntregas === 'EN_PRODUCCION' && o.estado !== 'EN_PRODUCCION') return false;
-    if (state.filterStatusEntregas === 'REALIZADO' && o.estado !== 'REALIZADO') return false;
-    if (state.filterStatusEntregas === 'ENTREGADO' && o.estado !== 'ENTREGADO') return false;
+  // 2. Filtrar PEDIDOS COMPLETOS según controles del usuario (Req 2.2)
+  const filteredGroups = Object.values(allGroups).filter(g => {
+    const gs = groupState(g);
+    if (state.filterStatusEntregas === 'EN_PRODUCCION' && (gs.allDelivered || gs.allReady)) return false;
+    if (state.filterStatusEntregas === 'REALIZADO' && !(gs.allReady && !gs.allDelivered)) return false;
+    if (state.filterStatusEntregas === 'ENTREGADO' && !gs.allDelivered) return false;
 
-    // Filtro de Búsqueda
     if (state.searchTermEntregas) {
       const term = state.searchTermEntregas.toLowerCase();
-      const matchClient = (o.cliente || '').toLowerCase().includes(term);
-      const matchTel = (o.telefono || '').toLowerCase().includes(term);
-      const matchDelivery = (o.entrega || '').toLowerCase().includes(term);
-      const matchProd = (o.producto || '').toLowerCase().includes(term);
-      if (!matchClient && !matchTel && !matchDelivery && !matchProd) return false;
+      const haystack = [
+        g.cliente, g.telefono, g.entrega,
+        ...g.items.flatMap(i => [i.producto, i.topping, i.telefono, i.entrega])
+      ].join(' ').toLowerCase();
+      if (!haystack.includes(term)) return false;
     }
 
-    // Filtro por Modalidad (Retiro vs Delivery)
-    const isDeliv = isDeliveryOrder(o);
+    const isDeliv = g.items.some(i => isDeliveryOrder(i));
     if (state.filterDeliveryEntregas === 'RETIRO' && isDeliv) return false;
     if (state.filterDeliveryEntregas === 'DELIVERY' && !isDeliv) return false;
 
     return true;
   });
 
-  // Agrupar los pedidos filtrados por Cliente y Marca de tiempo
   const groups = {};
-  filtered.forEach(o => {
-    const rawFecha = o.fecha1 || o.fecha2 || 'SinFecha';
-    const key = `${o.cliente}___${rawFecha}`;
-    const itemMonto = getItemMonto(o);
-    if (!groups[key]) {
-      const dateParts = formatFriendlyDateParts(rawFecha);
-      groups[key] = {
-        key: key,
-        cliente: o.cliente,
-        fechaRaw: rawFecha,
-        fechaDate: dateParts.date,
-        fechaTime: dateParts.time,
-        telefono: o.telefono,
-        entrega: o.entrega,
-        items: [],
-        totalMonto: 0
-      };
-    }
-    groups[key].items.push(o);
-    groups[key].totalMonto += itemMonto;
-  });
-
-  const groupKeys = Object.keys(groups);
+  filteredGroups.forEach(g => { groups[g.key] = g; });
+  const groupKeys = filteredGroups.map(g => g.key);
 
   if (groupKeys.length === 0) {
     const isFilteredDelivered = state.filterStatusEntregas === 'ENTREGADO';
@@ -3733,8 +3733,10 @@ function renderEntregas() {
 
   container.innerHTML = groupKeys.map((key, cardIndex) => {
     const g = groups[key];
-    const isAllDelivered = g.items.every(i => i.estado === 'ENTREGADO');
-    const isRealizado = g.items.every(i => i.estado === 'REALIZADO' || i.estado === 'ENTREGADO');
+    const gs = groupState(g);
+    const isAllDelivered = gs.allDelivered;
+    const isRealizado = gs.allReady;
+    const hasPendingItems = gs.pendingCount > 0;
     const isDelivery = g.items.some(i => isDeliveryOrder(i));
     const isExpanded = state.expandedEntregasCards.has(key);
 
@@ -3770,14 +3772,21 @@ function renderEntregas() {
       const un = paq * uPorPaq;
       totalPaq += paq;
       totalUnidades += un;
+      const itemSt = normalizarEstado(item.estado);
+      const itemStateBadge = itemSt === 'PENDIENTE'
+        ? `<span class="entrega-item-state-pending px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-bold font-sans" title="Aún no se ha enviado a producción">⏳ Pendiente</span>`
+        : (itemSt === 'EN_PRODUCCION'
+          ? `<span class="entrega-item-state-prod px-1.5 py-0.5 rounded-md bg-blue-500/15 text-blue-300 border border-blue-500/30 text-[10px] font-bold font-sans" title="Todavía está en producción">📺 En TV</span>`
+          : '');
 
       return `
         <div class="flex items-center justify-between py-2 border-b border-slate-800/60 last:border-0 text-xs">
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap min-w-0">
             <span class="font-bold text-slate-200">${escapeHtml(item.producto)}</span>
             ${getToppingBadgeHtml(item.topping, 'text-[11px] py-0.5 px-2')}
+            ${itemStateBadge}
           </div>
-          <div class="text-right whitespace-nowrap flex items-center gap-2 font-mono">
+          <div class="text-right whitespace-nowrap flex items-center gap-2 font-mono shrink-0">
             <span class="font-black text-white text-sm">${paq} pq</span>
             <span class="text-slate-400 text-xs">(${un} un)</span>
             <span class="text-emerald-400 font-bold text-xs ml-1">$${getItemMonto(item).toFixed(2)}</span>
@@ -3790,13 +3799,19 @@ function renderEntregas() {
       statusBadge = `<span class="px-2.5 py-1 text-xs font-black rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">✅ ENTREGADO</span>`;
     } else if (isRealizado) {
       statusBadge = `<span class="px-2.5 py-1 text-xs font-black rounded-xl bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">🥖 LISTO DESPACHO</span>`;
-    } else {
+    } else if (hasPendingItems) {
+      statusBadge = `<span class="entrega-status-pending px-2.5 py-1 text-xs font-black rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/40" title="Hay ítems de este pedido que aún no han sido enviados a producción">⏳ ${gs.pendingCount} PENDIENTE${gs.pendingCount === 1 ? '' : 'S'}</span>`;
+    } else if (gs.enProdCount === g.items.length) {
       statusBadge = `<span class="px-2.5 py-1 text-xs font-black rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40">📺 EN PRODUCCIÓN</span>`;
+    } else {
+      statusBadge = `<span class="entrega-status-parcial px-2.5 py-1 text-xs font-black rounded-xl bg-blue-500/20 text-blue-300 border border-blue-500/40">🔄 PARCIAL</span>`;
     }
 
     const borderClass = isAllDelivered 
       ? 'border-emerald-500/40 bg-slate-900/60 shadow-lg shadow-emerald-500/5' 
-      : (isRealizado ? 'border-cyan-500/40 shadow-lg shadow-cyan-500/5' : 'border-slate-800 hover:border-amber-500/40');
+      : (isRealizado
+        ? 'border-cyan-500/40 shadow-lg shadow-cyan-500/5'
+        : (hasPendingItems ? 'border-rose-500/40 bg-slate-900/90' : 'border-slate-800 hover:border-amber-500/40'));
 
     return `
       <div class="entrega-card bg-slate-900/90 rounded-3xl border-2 ${borderClass} shadow-xl transition-all duration-200 overflow-hidden ${isExpanded ? 'is-expanded' : 'is-collapsed'}" data-card-key="${encodeURIComponent(g.key)}">
@@ -3893,13 +3908,24 @@ function renderEntregas() {
                   <span>📦 Listo para Entregar</span>
                 </button>
               </div>
+            ` : (hasPendingItems ? `
+              <div class="flex flex-col gap-2">
+                <div class="entrega-pending-note text-xs px-3 py-2.5 rounded-xl bg-rose-500/10 border border-rose-500/35 text-rose-200">
+                  ⚠️ Este pedido tiene <strong>${gs.pendingCount} ítem(s) pendiente(s)</strong> de enviar a producción. Envíalos desde la pestaña <strong>Pedidos</strong> antes de fabricarlo o entregarlo.
+                </div>
+                ${gs.enProdCount > 0 ? `
+                  <button class="btn-entregas-action-revert-pendientes w-full py-2.5 px-3 rounded-xl font-bold text-xs bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 hover:text-white border border-rose-500/30 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm active:scale-95" data-card-key="${encodeURIComponent(g.key)}" title="Retirar de Producción TV y devolver a bandeja de Pendientes">
+                    <span>↩️ Devolver a Pendientes</span>
+                  </button>
+                ` : ''}
+              </div>
             ` : `
               <div class="flex flex-col gap-2">
                 <div class="flex items-center gap-2">
                   <button class="btn-entregas-action-revert-pendientes flex-1 py-2.5 px-3 rounded-xl font-bold text-xs bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 hover:text-white border border-rose-500/30 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm active:scale-95" data-card-key="${encodeURIComponent(g.key)}" title="Retirar de Producción TV y devolver a bandeja de Pendientes">
                     <span>↩️ Devolver a Pendientes</span>
                   </button>
-                  <button class="btn-entregas-action-realizado flex-1 py-2.5 px-3 rounded-xl font-bold text-xs bg-cyan-600 hover:bg-cyan-500 text-white transition-all shadow-sm cursor-pointer flex items-center justify-center gap-1.5 active:scale-95" data-card-key="${encodeURIComponent(g.key)}" title="Marcar completado en producción (fabricado)">
+                  <button class="btn-entregas-action-realizado flex-1 py-2.5 px-3 rounded-xl font-bold text-xs bg-cyan-600 hover:bg-cyan-500 text-white transition-all shadow-sm cursor-pointer flex items-center justify-center gap-1.5 active:scale-95" data-card-key="${encodeURIComponent(g.key)}" title="Marcar completado en producción (fabricado). No genera registro de tanda en el Historial.">
                     <span>🥖 Marcar Fabricado</span>
                   </button>
                 </div>
@@ -3907,7 +3933,7 @@ function renderEntregas() {
                   <span>📦 Listo para Entregar</span>
                 </button>
               </div>
-            `)}
+            `))}
           </div>
         </div>
 
@@ -4003,7 +4029,11 @@ function renderEntregas() {
       e.stopPropagation();
       const cardKey = decodeURIComponent(e.currentTarget.dataset.cardKey);
       if (groups[cardKey]) {
-        const rows = groups[cardKey].items.map(i => i.rowIndex);
+        // Solo los ítems que realmente están en producción pasan a fabricados
+        const rows = groups[cardKey].items
+          .filter(i => normalizarEstado(i.estado) === 'EN_PRODUCCION')
+          .map(i => i.rowIndex);
+        if (rows.length === 0) return;
         markAsRealizado(rows, groups[cardKey].cliente);
       }
     });
@@ -4014,7 +4044,10 @@ function renderEntregas() {
       e.stopPropagation();
       const cardKey = decodeURIComponent(e.currentTarget.dataset.cardKey);
       if (groups[cardKey]) {
-        const rows = groups[cardKey].items.map(i => i.rowIndex);
+        const rows = groups[cardKey].items
+          .filter(i => normalizarEstado(i.estado) !== 'ENTREGADO')
+          .map(i => i.rowIndex);
+        if (rows.length === 0) return;
         revertToProduccion(rows, groups[cardKey].cliente);
       }
     });
@@ -4024,10 +4057,16 @@ function renderEntregas() {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const cardKey = decodeURIComponent(e.currentTarget.dataset.cardKey);
-      if (groups[cardKey]) {
-        const rows = groups[cardKey].items.map(i => i.rowIndex);
-        updateDeliveryStatus(rows, 'ENTREGADO', groups[cardKey].cliente);
+      const g = groups[cardKey];
+      if (!g) return;
+      // No permitir despachar un pedido con ítems que jamás se produjeron
+      const pendingRows = g.items.filter(i => normalizarEstado(i.estado) === 'PENDIENTE');
+      if (pendingRows.length > 0) {
+        showToastNotification(`⚠️ "${g.cliente}" tiene ${pendingRows.length} ítem(s) pendiente(s) de producción. Envíalos primero desde Pedidos.`, 'warning');
+        return;
       }
+      const rows = g.items.map(i => i.rowIndex);
+      updateDeliveryStatus(rows, 'ENTREGADO', g.cliente);
     });
   });
 
@@ -4036,8 +4075,10 @@ function renderEntregas() {
       e.stopPropagation();
       const cardKey = decodeURIComponent(e.currentTarget.dataset.cardKey);
       if (groups[cardKey]) {
-        const rows = groups[cardKey].items.map(i => i.rowIndex);
-        markAsRealizado(rows, groups[cardKey].cliente);
+        const rows = groups[cardKey].items
+          .filter(i => normalizarEstado(i.estado) === 'ENTREGADO')
+          .map(i => i.rowIndex);
+        if (rows.length > 0) markAsRealizado(rows, groups[cardKey].cliente);
       }
     });
   });
@@ -5089,55 +5130,167 @@ function generateCaracasBatchMeta(existingIdsSet = new Set()) {
   return { idLote, fechaHora, createdAtIso: now.toISOString() };
 }
 
-function openFinishProductionModal() {
-  const doughName = FORMULAS_BASE[state.activeDough]?.nombre || state.activeDough;
-  const prodOrders = state.orders.filter(o => normalizarEstado(o.estado) === 'EN_PRODUCCION' && getTipoMasa(o) === state.activeDough);
-  if (prodOrders.length === 0) {
-    showToastNotification(`ℹ️ No hay pedidos en producción de "${doughName}".`);
-    return;
+// Clave de agrupación de un pedido (misma que usan Pedidos y Entregas)
+function getOrderGroupKey(o) {
+  return `${o.cliente || ''}___${o.fecha1 || o.fecha2 || 'SinFecha'}`;
+}
+
+// Rama de la masa activa que se está por cerrar en el modal (para no cerrar otra si cambia la rotación)
+let finishModalDoughKey = null;
+let finishModalOpening = false;
+
+// Ítems de los MISMOS pedidos (cliente + fecha) que no entran en una tanda:
+// quedaron Pendientes (nunca se enviaron a producción) o están en otra masa.
+function getExcludedItemsForFinishPreview(prodOrders) {
+  const includedKeys = new Set(prodOrders.map(getOrderGroupKey));
+  const includedRows = new Set(prodOrders.map(o => o.rowIndex));
+  return state.orders.filter(o => {
+    if (!includedKeys.has(getOrderGroupKey(o))) return false;
+    if (includedRows.has(o.rowIndex)) return false;
+    return ['PENDIENTE', 'EN_PRODUCCION'].includes(normalizarEstado(o.estado));
+  });
+}
+
+// Dibuja dentro del modal de cierre la lista de incluidos y alerta de ítems del mismo pedido que quedarán fuera
+function renderFinishProductionPreview(doughKey, prodOrders) {
+  const countEl = document.getElementById('finish-included-count');
+  const listEl = document.getElementById('finish-included-list');
+  const warnEl = document.getElementById('finish-excluded-warning');
+  const warnListEl = document.getElementById('finish-excluded-list');
+
+  const byClient = new Map();
+  prodOrders.forEach(o => {
+    const client = String(o.cliente || 'Sin cliente').trim() || 'Sin cliente';
+    if (!byClient.has(client)) byClient.set(client, []);
+    byClient.get(client).push(o);
+  });
+
+  if (countEl) {
+    countEl.textContent = `Se marcarán como REALIZADO`;
   }
 
-  // Asegurar que el snapshot en memoria esté actualizado con la masa activa
-  if (!state.currentProductionSnapshot || state.currentProductionSnapshot.doughKey !== state.activeDough) {
-    renderProduccion();
+  if (listEl) {
+    listEl.innerHTML = [...byClient.entries()].map(([client, orders]) => `
+      <div>
+        <div class="font-bold text-slate-200">${escapeHtml(client)}</div>
+        <ul class="mt-0.5 space-y-0.5 text-slate-400">
+          ${orders.map(o => `
+            <li class="flex items-start justify-between gap-2">
+              <span class="min-w-0">${escapeHtml(o.producto)} <span class="text-slate-500">(${getPesoMasaGramos(o)} g${o.topping ? ' • ' + escapeHtml(o.topping) : ''})</span></span>
+              <span class="font-mono text-slate-300 shrink-0">${parseFloat(o.paquetes) || 0} pq</span>
+            </li>`).join('')}
+        </ul>
+      </div>`).join('');
   }
-  const snap = state.currentProductionSnapshot;
 
-  const modal = document.getElementById('modal-finish-production');
-  if (!modal) return;
+  // Ítems de los MISMOS pedidos (cliente + fecha) que no entran en esta tanda: pendientes o en otra masa
+  const excluded = getExcludedItemsForFinishPreview(prodOrders);
 
-  const doughEl = document.getElementById('finish-dough-name');
-  const summaryEl = document.getElementById('finish-orders-summary');
-  const kgEl = document.getElementById('finish-total-kg');
-  const unEl = document.getElementById('finish-total-un');
-  const pqEl = document.getElementById('finish-total-pq');
-  const adjBanner = document.getElementById('finish-adjustments-banner');
-  const adjText = document.getElementById('finish-adjustments-text');
-  const obsInput = document.getElementById('input-finish-observaciones');
-
-  if (doughEl) doughEl.textContent = snap.tipoMasa;
-  if (summaryEl) summaryEl.textContent = `${snap.totalItems} ítem(s) • ${snap.totalClientes} cliente(s)`;
-  if (kgEl) kgEl.textContent = `${snap.masaTotalKg.toFixed(2)} Kg`;
-  if (unEl) unEl.textContent = `${snap.totalUnidades.toLocaleString()} un`;
-  if (pqEl) pqEl.textContent = `${snap.totalPaquetes.toLocaleString()} pq`;
-
-  const totalAdj = (snap.ajustesRuedasCount || 0) + (snap.ajustesPaquetesCount || 0);
-  if (adjBanner && adjText) {
-    if (totalAdj > 0) {
-      adjBanner.classList.remove('hidden');
-      const parts = [];
-      if (snap.ajustesRuedasCount > 0) parts.push(`${snap.ajustesRuedasCount} ajuste(s) en ruedas (+/-)`);
-      if (snap.ajustesPaquetesCount > 0) parts.push(`${snap.ajustesPaquetesCount} ajuste(s) de paquetes`);
-      adjText.textContent = `Se registrarán ${parts.join(' y ')} en el historial.`;
+  if (warnEl && warnListEl) {
+    if (excluded.length > 0) {
+      const maxShown = 8;
+      warnListEl.innerHTML = excluded.slice(0, maxShown).map(o => {
+        const st = normalizarEstado(o.estado);
+        const detail = st === 'PENDIENTE'
+          ? '⏳ Pendiente (no se ha enviado a producción)'
+          : `📺 En producción de ${FORMULAS_BASE[getTipoMasa(o)]?.nombre || getTipoMasa(o)} (ciérralo en su masa)`;
+        return `
+          <li class="flex flex-col gap-0.5">
+            <span class="min-w-0"><strong>${escapeHtml(o.cliente)}</strong> — ${escapeHtml(o.producto)} <span class="opacity-80">(${getPesoMasaGramos(o)} g)</span></span>
+            <span class="font-mono text-[11px]">${detail}</span>
+          </li>`;
+      }).join('') + (excluded.length > maxShown
+        ? `<li class="opacity-80">… y ${excluded.length - maxShown} ítem(s) más con el mismo problema.</li>`
+        : '');
+      warnEl.classList.remove('hidden');
     } else {
-      adjBanner.classList.add('hidden');
+      warnListEl.innerHTML = '';
+      warnEl.classList.add('hidden');
     }
   }
+}
 
-  if (obsInput) obsInput.value = '';
+async function openFinishProductionModal() {
+  if (finishModalOpening) return;
+  const modal = document.getElementById('modal-finish-production');
+  if (!modal || modal.open) return;
 
-  lastFocusedElement = document.activeElement;
-  modal.showModal();
+  const doughKey = state.activeDough;
+  const doughName = FORMULAS_BASE[doughKey]?.nombre || doughKey;
+
+  const btnTerminada = document.getElementById('btn-produccion-terminada');
+  if (state.apiUrl && btnTerminada) {
+    btnTerminada.disabled = true;
+    btnTerminada.classList.add('opacity-60');
+  }
+
+  finishModalOpening = true;
+  try {
+    // Releer desde Google Sheets para cerrar con datos e índices de fila vigentes
+    if (state.apiUrl) {
+      try {
+        await loadOrders();
+      } catch (e) {
+        console.warn('No se pudo refrescar antes de cerrar la tanda:', e);
+      }
+    }
+
+    // Reconstruir siempre totales y snapshot con los datos actuales de esta masa
+    if (state.activeDough !== doughKey) {
+      setDough(doughKey);
+    } else {
+      renderProduccion();
+    }
+
+    const prodOrders = state.orders.filter(o => normalizarEstado(o.estado) === 'EN_PRODUCCION' && getTipoMasa(o) === doughKey);
+    if (prodOrders.length === 0) {
+      showToastNotification(`ℹ️ No hay pedidos en producción de "${doughName}".`);
+      return;
+    }
+    const snap = state.currentProductionSnapshot;
+
+    const doughEl = document.getElementById('finish-dough-name');
+    const summaryEl = document.getElementById('finish-orders-summary');
+    const kgEl = document.getElementById('finish-total-kg');
+    const unEl = document.getElementById('finish-total-un');
+    const pqEl = document.getElementById('finish-total-pq');
+    const adjBanner = document.getElementById('finish-adjustments-banner');
+    const adjText = document.getElementById('finish-adjustments-text');
+    const obsInput = document.getElementById('input-finish-observaciones');
+
+    if (doughEl) doughEl.textContent = snap.tipoMasa;
+    if (summaryEl) summaryEl.textContent = `${snap.totalItems} ítem(s) • ${snap.totalClientes} cliente(s)`;
+    if (kgEl) kgEl.textContent = `${snap.masaTotalKg.toFixed(2)} Kg`;
+    if (unEl) unEl.textContent = `${snap.totalUnidades.toLocaleString()} un`;
+    if (pqEl) pqEl.textContent = `${snap.totalPaquetes.toLocaleString()} pq`;
+
+    const totalAdj = (snap.ajustesRuedasCount || 0) + (snap.ajustesPaquetesCount || 0);
+    if (adjBanner && adjText) {
+      if (totalAdj > 0) {
+        adjBanner.classList.remove('hidden');
+        const parts = [];
+        if (snap.ajustesRuedasCount > 0) parts.push(`${snap.ajustesRuedasCount} ajuste(s) en ruedas (+/-)`);
+        if (snap.ajustesPaquetesCount > 0) parts.push(`${snap.ajustesPaquetesCount} ajuste(s) de paquetes`);
+        adjText.textContent = `Se registrarán ${parts.join(' y ')} en el historial.`;
+      } else {
+        adjBanner.classList.add('hidden');
+      }
+    }
+
+    renderFinishProductionPreview(doughKey, prodOrders);
+
+    if (obsInput) obsInput.value = '';
+
+    finishModalDoughKey = doughKey;
+    lastFocusedElement = document.activeElement;
+    modal.showModal();
+  } finally {
+    finishModalOpening = false;
+    if (btnTerminada) {
+      btnTerminada.disabled = false;
+      btnTerminada.classList.remove('opacity-60');
+    }
+  }
 }
 
 function closeFinishProductionModal() {
@@ -5145,6 +5298,7 @@ function closeFinishProductionModal() {
   if (modal && modal.open) {
     modal.close();
   }
+  finishModalDoughKey = null;
   if (lastFocusedElement) {
     lastFocusedElement.focus();
     lastFocusedElement = null;
@@ -5176,8 +5330,18 @@ function clearClosedDoughAdjustments(doughKey) {
 }
 
 async function confirmFinishProduction() {
-  const doughKey = state.activeDough;
+  // La masa a cerrar es la que se mostró en el modal (no la activa si la rotación de TV cambió de masa).
+  const doughKey = finishModalDoughKey || state.activeDough;
   const doughName = FORMULAS_BASE[doughKey]?.nombre || doughKey;
+
+  // Recalcular SIEMPRE el snapshot con los datos actuales y con los mismos pedidos que se marcarán REALIZADO,
+  // para que el historial nunca quede desfasado respecto al estado de los pedidos.
+  if (state.activeDough !== doughKey) {
+    setDough(doughKey);
+  } else {
+    renderProduccion();
+  }
+
   const prodOrders = state.orders.filter(o => normalizarEstado(o.estado) === 'EN_PRODUCCION' && getTipoMasa(o) === doughKey);
   if (prodOrders.length === 0) {
     closeFinishProductionModal();
@@ -5208,6 +5372,16 @@ async function confirmFinishProduction() {
   const existingIds = new Set(localBackup.map(r => r.idLote));
   const { idLote, fechaHora, createdAtIso } = generateCaracasBatchMeta(existingIds);
 
+  // Ítems de los mismos pedidos que quedaron fuera de esta tanda (pendientes u otra masa) para dejarlos auditados en el historial
+  const fueraDeTanda = getExcludedItemsForFinishPreview(prodOrders).slice(0, 50).map(o => ({
+    cliente: o.cliente || '',
+    producto: o.producto || '',
+    pesoGr: getPesoMasaGramos(o),
+    topping: o.topping || '',
+    estado: normalizarEstado(o.estado),
+    masa: getTipoMasa(o)
+  }));
+
   const historyRecord = {
     idLote,
     fechaHora,
@@ -5225,7 +5399,8 @@ async function confirmFinishProduction() {
       ajustesPaquetesCount: snap.ajustesPaquetesCount || 0,
       ajustesRuedasCount: snap.ajustesRuedasCount || 0,
       toppings: snap.toppings || [],
-      ruedas: snap.ruedas || []
+      ruedas: snap.ruedas || [],
+      fueraDeTanda
     },
     observaciones,
     synced: false
@@ -5504,7 +5679,8 @@ function renderHistorial() {
         r.observaciones,
         ...toppings.map(t => t.topping),
         ...toppings.flatMap(t => (t.formatos || []).map(f => f.producto)),
-        ...(r.detalle && Array.isArray(r.detalle.clientes) ? r.detalle.clientes : [])
+        ...(r.detalle && Array.isArray(r.detalle.clientes) ? r.detalle.clientes : []),
+        ...((r.detalle && Array.isArray(r.detalle.fueraDeTanda)) ? r.detalle.fueraDeTanda.map(f => `${f.cliente} ${f.producto}`) : [])
       ].join(' ').toLowerCase();
       if (!haystack.includes(term)) return false;
     }
@@ -5555,6 +5731,24 @@ function renderHistorial() {
     const ruedas = Array.isArray(detalle.ruedas) ? detalle.ruedas : [];
     const toppings = Array.isArray(detalle.toppings) ? detalle.toppings : [];
     const clientes = Array.isArray(detalle.clientes) ? detalle.clientes : [];
+    const fueraDeTanda = Array.isArray(detalle.fueraDeTanda) ? detalle.fueraDeTanda : [];
+    const fueraDeTandaHtml = fueraDeTanda.length > 0 ? `
+      <div class="historial-fuera-tanda rounded-2xl p-3.5 border bg-rose-950/25 border-rose-500/35 text-xs space-y-1.5">
+        <div class="font-black uppercase tracking-wider text-rose-300 text-[11px]">⚠️ Quedaron fuera de esta tanda (revisar)</div>
+        <ul class="space-y-1 text-rose-100">
+          ${fueraDeTanda.map(f => {
+            const detalleEstado = f.estado === 'PENDIENTE'
+              ? '⏳ Quedó Pendiente (no se envió a producción)'
+              : `📺 Quedó en producción de ${escapeHtml(FORMULAS_BASE[f.masa]?.nombre || f.masa || 'otra masa')}`;
+            return `
+              <li class="flex items-start justify-between gap-2 flex-wrap">
+                <span><strong>${escapeHtml(f.cliente)}</strong> — ${escapeHtml(f.producto)} <span class="opacity-80">(${escapeHtml(String(f.pesoGr ?? ''))} g${f.topping ? ' • ' + escapeHtml(f.topping) : ''})</span></span>
+                <span class="font-mono text-[11px] text-rose-300">${detalleEstado}</span>
+              </li>`;
+          }).join('')}
+        </ul>
+      </div>
+    ` : '';
 
     const wheelAdjCount = ruedas.filter(w => Number(w.ajusteManual) !== 0).length;
     const packAdjCount = toppings.reduce((acc, t) => acc + (t.formatos || []).filter(f => Number(f.ajustePaquetes) !== 0).length, 0);
@@ -5674,6 +5868,9 @@ function renderHistorial() {
               </button>
             ` : ''}
           </div>
+
+          <!-- Ítems de los mismos pedidos que no entraron en esta tanda -->
+          ${fueraDeTandaHtml}
 
           <!-- Detalle 2 columnas: Ruedas vs Toppings -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
